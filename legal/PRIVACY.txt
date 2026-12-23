@@ -1,0 +1,45 @@
+AGENTMUTE — PRIVACY NOTICE (GDPR / DSGVO ART. 13)
+Version 1.0 · Zero Telemetry · 100% Local-First
+
+ENGLISH
+=======
+AgentMute collects ZERO telemetry, ZERO analytics, ZERO crash uploads, and
+transmits ZERO personal data to the developer.
+
+What AgentMute inspects locally on your PC (never sent to us):
+1. Windows Audio & Microphone Sessions (WASAPI):
+   Reads active render/capture session process names and audio peak levels to
+   provide 1-click muting, volume control, and Call Auto-Mute.
+2. Window Titles & Process Metadata:
+   Inspects local process names and window titles strictly in memory to match
+   apps, focus windows on click, detect browser calls (Meet/Teams/Zoom), and
+   show local working/done badges. Never logged or transmitted.
+3. Local Session Files (Optional):
+   Reads local log/config files under %USERPROFILE%\.claude and
+   %USERPROFILE%\.codex to display local usage summaries and activity status.
+4. Optional Cloud Quota Sync (Opt-In):
+   ONLY when you explicitly enable "Live cloud quota sync" in Onboarding or
+   Settings:
+   - Reads your existing local CLI token file (e.g. ~/.claude/.credentials.json
+     or ~/.codex/auth.json) and queries the vendor's official endpoint directly
+     from your PC, or invokes the official local `agy` CLI.
+   - Tokens are NEVER written to AgentMute's own config/cache files and NEVER
+     sent to any AgentMute server.
+5. Update Check:
+   Periodically checks GitHub Releases (api.github.com/repos/schadowere/AgentMute/releases/latest)
+   for newer version tags. No device identifiers or user data are sent.
+6. Local Storage:
+   All settings and cached percentages are stored locally under:
+   %APPDATA%\AgentMute\ (delete this folder at any time to erase all data).
+
+-------------------------------------------------------------------------------
+
+DEUTSCH (DATENSCHUTZHINWEIS)
+============================
+AgentMute erhebt NULL Telemetrie, NULL Analytics und sendet KEINE Daten an den
+Entwickler. Alle Audio-, Mikrofon-, Fenster- und Log-Auswertungen finden
+ausschließlich lokal auf deinem PC statt. Die optionale Cloud-Quota-Abfrage
+kommuniziert nur nach ausdrücklicher Aktivierung direkt von deinem PC mit dem
+jeweiligen Anbieter-Endpunkt; Tokens werden niemals an uns gesendet oder in
+AgentMute-Dateien gespeichert. Lokale Einstellungen liegen ausschließlich in
+%APPDATA%\AgentMute\ und können jederzeit vollständig gelöscht werden.

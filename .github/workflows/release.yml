@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag name to publish (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build AgentMute.exe & SHA256SUMS.txt
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Run 19-point automated self-test suite
+        shell: powershell
+        run: |
+          $outLog = Join-Path $env:TEMP "agentmute-release-selftest.log"
+          $errLog = Join-Path $env:TEMP "agentmute-release-selftest.err"
+          $p = Start-Process -FilePath ".\dist\AgentMute.exe" -ArgumentList "--self-test" -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+          if (Test-Path $outLog) { Get-Content $outLog }
+          if ((Test-Path $errLog) -and (Get-Item $errLog).Length -gt 0) { Get-Content $errLog }
+          if ($p.ExitCode -ne 0) {
+            throw "AgentMute --self-test failed with exit code $($p.ExitCode)"
+          }
+
+      - name: Verify release artifacts
+        shell: powershell
+        run: |
+          if (-not (Test-Path ".\dist\AgentMute.exe")) { throw "Missing dist\AgentMute.exe" }
+          if (-not (Test-Path ".\dist\SHA256SUMS.txt")) { throw "Missing dist\SHA256SUMS.txt" }
+          Get-Item ".\dist\AgentMute.exe", ".\dist\SHA256SUMS.txt" | Format-Table Name, Length
+          Get-Content ".\dist\SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $sha = (Get-Content ".\dist\SHA256SUMS.txt" -Raw).Trim()
+          $sizeKb = [Math]::Round((Get-Item ".\dist\AgentMute.exe").Length / 1KB, 1)
+          $template = @'
+          ## AgentMute __TAG__ — Native Windows 11 AI Agent Control Bar
+
+          Single portable executable (**__SIZE__ KB**, zero dependencies, built reproducibly on GitHub Actions from source).
+
+          ### Quick Start
+          1. Download **`AgentMute.exe`** below and run it — no installation required.
+          2. Right-click any taskbar module (or the tray icon) → **Settings** to enable **Autostart**, **Call Auto-Mute**, or **Live cloud quota sync**.
+
+          > **Windows SmartScreen note:** Because this is a free open-source indie tool without an EV code-signing certificate, Windows may show *"Windows protected your PC"* on first run. Click **More info → Run anyway**, verify the SHA-256 hash below, or compile from source in 2 seconds with `.\build.ps1`.
+
+          ### SHA-256 Checksum
+          ```text
+          __SHA__
+          ```
+
+          ---
+          Enjoying AgentMute? [Support development on Ko-fi](https://ko-fi.com/schadowere).
+          '@
+          $notes = $template.Replace('__TAG__', $tag).Replace('__SIZE__', [string]$sizeKb).Replace('__SHA__', $sha)
+
+          $notesFile = Join-Path $env:TEMP "release-notes.md"
+          Set-Content -Path $notesFile -Value $notes -Encoding UTF8
+
+          $exists = $false
+          try {
+            gh release view $tag | Out-Null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+
+          if ($exists) {
+            gh release upload $tag ".\dist\AgentMute.exe" ".\dist\SHA256SUMS.txt" --clobber
+            gh release edit $tag --notes-file $notesFile
+          } else {
+            gh release create $tag ".\dist\AgentMute.exe" ".\dist\SHA256SUMS.txt" --title "AgentMute $tag" --notes-file $notesFile --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed with exit code $LASTEXITCODE" }
