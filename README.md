@@ -118,6 +118,15 @@ Live cloud quota fetching is **strictly opt-in** (disabled until you enable it i
 
 ---
 
+## Roadmap (macOS & Linux)
+
+AgentMute currently targets **Windows 11 (x64)**. Native ports for macOS and Linux are on the roadmap — leave a 👍 on the tracking issue for your platform so I know what to prioritize next:
+
+- **macOS (Menu Bar, macOS 14.2+ CoreAudio Process Taps):** [Vote / Beta-Test in Issue #1](https://github.com/schadowere/AgentMute/issues/1)
+- **Linux (PipeWire / PulseAudio + System Tray & Waybar):** [Vote / Share your DE in Issue #2](https://github.com/schadowere/AgentMute/issues/2)
+
+---
+
 ## Support the Project
 
 AgentMute is free and open-source under the MIT License. If it saves you a few awkward meeting pings or quota surprises, a small tip is always appreciated:

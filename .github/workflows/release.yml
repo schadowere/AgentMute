@@ -47,7 +47,7 @@ jobs:
           Get-Content ".\dist\SHA256SUMS.txt"
 
       - name: Create GitHub Release
-        shell: powershell
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -76,7 +76,7 @@ jobs:
           $notes = $template.Replace('__TAG__', $tag).Replace('__SIZE__', [string]$sizeKb).Replace('__SHA__', $sha)
 
           $notesFile = Join-Path $env:TEMP "release-notes.md"
-          Set-Content -Path $notesFile -Value $notes -Encoding UTF8
+          [System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
 
           $exists = $false
           try {
