@@ -583,22 +583,39 @@ namespace AgentMute
             int totalCount = _config.Apps.Count;
             bool anyPlaying = false;
 
-            foreach (var app in _config.Apps)
+            bool[] barMuted = new bool[3];
+            Color[] barColors = new Color[]
             {
+                Color.FromArgb(224, 122, 95),
+                Color.FromArgb(91, 141, 239),
+                Color.FromArgb(16, 163, 127)
+            };
+
+            for (int i = 0; i < _config.Apps.Count; i++)
+            {
+                var app = _config.Apps[i];
                 AppAudioState st;
                 bool hasSt = _audioStates.TryGetValue(app.Id, out st);
                 bool muted = hasSt ? st.IsMuted : (app.DesiredMuted && _config.StickyMuteGlobal && app.StickyMute);
                 bool playing = hasSt && !muted && st.PeakLevel > 0.015f;
                 if (muted) mutedCount++;
                 if (playing) anyPlaying = true;
+                if (i < 3)
+                {
+                    barMuted[i] = muted;
+                    barColors[i] = IconRenderer.ParseHexColor(app.AccentHex, barColors[i]);
+                }
             }
 
-            string mainKey = string.Format("{0}|{1}|{2}", mutedCount, totalCount, anyPlaying ? 1 : 0);
+            string mainKey = string.Format("{0}|{1}|{2}|{3}{4}{5}|{6:X}{7:X}{8:X}",
+                mutedCount, totalCount, anyPlaying ? 1 : 0,
+                barMuted[0] ? 1 : 0, barMuted[1] ? 1 : 0, barMuted[2] ? 1 : 0,
+                barColors[0].ToArgb(), barColors[1].ToArgb(), barColors[2].ToArgb());
             if (mainKey != _lastMainIconKey)
             {
                 _lastMainIconKey = mainKey;
                 var old = _mainTrayIcon.Icon;
-                _mainTrayIcon.Icon = IconRenderer.CreateMainTrayIcon(mutedCount, totalCount, anyPlaying);
+                _mainTrayIcon.Icon = IconRenderer.CreateMainTrayIcon(mutedCount, totalCount, anyPlaying, barMuted, barColors);
                 if (old != null) old.Dispose();
             }
 

@@ -4,7 +4,7 @@
 ;   iscc /S"signtool=signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /a $f" installer\AgentMute.iss
 
 #define MyAppName "AgentMute"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "schadowere"
 #define MyAppURL "https://github.com/schadowere/AgentMute"
 #define MyAppExeName "AgentMute.exe"

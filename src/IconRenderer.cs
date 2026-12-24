@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -11,6 +12,12 @@ namespace AgentMute
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DestroyIcon(IntPtr hIcon);
+
+        private static readonly Color DefaultBar0 = Color.FromArgb(224, 122, 95);  // Claude Terracotta
+        private static readonly Color DefaultBar1 = Color.FromArgb(91, 141, 239);  // Antigravity Cobalt
+        private static readonly Color DefaultBar2 = Color.FromArgb(16, 163, 127);  // Codex Emerald
+        private static readonly Color ObsidianFill = Color.FromArgb(250, 13, 16, 23);
+        private static readonly Color CoralMuted = Color.FromArgb(244, 63, 94);
 
         public static Color ParseHexColor(string hex, Color fallback)
         {
@@ -41,109 +48,124 @@ namespace AgentMute
             return GetRelativeLuminance(bg) > 0.62 ? Color.FromArgb(15, 23, 42) : Color.White;
         }
 
+        /// <summary>
+        /// Draws the Fintech "Obsidian Equalizer" brand mark (deep obsidian squircle, specular hairline rim,
+        /// and 3 AI-colored vertical equalizer bars with crisp muted dim/micro-dot/slash states).
+        /// </summary>
+        public static void DrawObsidianEqualizerBadge(
+            Graphics g,
+            RectangleF bounds,
+            bool[] barMuted,
+            Color[] barColors,
+            bool allMuted,
+            bool anyPlaying)
+        {
+            float size = Math.Min(bounds.Width, bounds.Height);
+            if (size <= 2f) return;
+            float ox = bounds.X + (bounds.Width - size) / 2f;
+            float oy = bounds.Y + (bounds.Height - size) / 2f;
+            float u = size / 64f;
+
+            // Obsidian squircle (#0D1017) + hairline specular rim
+            var sqRect = new RectangleF(ox + 2.0f * u, oy + 2.0f * u, 60.0f * u, 60.0f * u);
+            using (var bgPath = CreateRoundedRect(sqRect, 15.0f * u))
+            using (var bgBrush = new SolidBrush(ObsidianFill))
+            {
+                g.FillPath(bgBrush, bgPath);
+            }
+
+            var rimRect = new RectangleF(ox + 2.75f * u, oy + 2.75f * u, 58.5f * u, 58.5f * u);
+            Color rimColor = anyPlaying && !allMuted
+                ? Color.FromArgb(90, 16, 185, 129)
+                : Color.FromArgb(46, 255, 255, 255);
+            using (var rimPath = CreateRoundedRect(rimRect, 14.25f * u))
+            using (var rimPen = new Pen(rimColor, Math.Max(1.0f, 1.5f * u)))
+            {
+                g.DrawPath(rimPen, rimPath);
+            }
+
+            // 3 vertical rounded equalizer bars
+            float[] xs = new float[] { 14.0f, 27.5f, 41.0f };
+            float[] ys = new float[] { 23.0f, 15.0f, 27.0f };
+            float[] hs = new float[] { 25.0f, 33.0f, 21.0f };
+            float barW = 9.0f;
+
+            Color[] colors = new Color[]
+            {
+                (barColors != null && barColors.Length > 0) ? barColors[0] : DefaultBar0,
+                (barColors != null && barColors.Length > 1) ? barColors[1] : DefaultBar1,
+                (barColors != null && barColors.Length > 2) ? barColors[2] : DefaultBar2
+            };
+
+            for (int i = 0; i < 3; i++)
+            {
+                bool muted = allMuted || (barMuted != null && i < barMuted.Length && barMuted[i]);
+                int alpha = muted ? 72 : 255;
+                Color c = Color.FromArgb(alpha, colors[i].R, colors[i].G, colors[i].B);
+                var barRect = new RectangleF(ox + xs[i] * u, oy + ys[i] * u, barW * u, hs[i] * u);
+
+                using (var bp = CreateRoundedRect(barRect, (barW * 0.5f) * u))
+                using (var bBr = new SolidBrush(c))
+                {
+                    g.FillPath(bBr, bp);
+                }
+
+                // Crisp micro-dot at the base of individually muted bar (only in partial-mute mode)
+                if (!allMuted && muted)
+                {
+                    float dotR = 5.4f * u;
+                    float cx = ox + (xs[i] + barW / 2f) * u;
+                    float cy = oy + 48.0f * u;
+                    using (var haloBr = new SolidBrush(ObsidianFill))
+                    using (var dotBr = new SolidBrush(CoralMuted))
+                    {
+                        float haloR = dotR + 2.0f * u;
+                        g.FillEllipse(haloBr, cx - haloR, cy - haloR, haloR * 2f, haloR * 2f);
+                        g.FillEllipse(dotBr, cx - dotR, cy - dotR, dotR * 2f, dotR * 2f);
+                    }
+                }
+            }
+
+            // Razor-sharp diagonal coral slash when ALL agents are muted
+            if (allMuted)
+            {
+                using (var haloPen = new Pen(ObsidianFill, Math.Max(2.2f, 8.8f * u)))
+                using (var slashPen = new Pen(CoralMuted, Math.Max(1.6f, 5.2f * u)))
+                {
+                    haloPen.StartCap = LineCap.Round;
+                    haloPen.EndCap = LineCap.Round;
+                    slashPen.StartCap = LineCap.Round;
+                    slashPen.EndCap = LineCap.Round;
+                    g.DrawLine(haloPen, ox + 14.0f * u, oy + 50.0f * u, ox + 50.0f * u, oy + 14.0f * u);
+                    g.DrawLine(slashPen, ox + 14.0f * u, oy + 50.0f * u, ox + 50.0f * u, oy + 14.0f * u);
+                }
+            }
+        }
+
         public static Icon CreateMainTrayIcon(int mutedCount, int totalCount, bool anyAudioPlaying)
+        {
+            bool allMuted = (totalCount > 0 && mutedCount >= totalCount);
+            bool[] barMuted = new bool[3];
+            for (int i = 0; i < 3; i++)
+            {
+                barMuted[i] = allMuted || (i < mutedCount);
+            }
+            return CreateMainTrayIcon(mutedCount, totalCount, anyAudioPlaying, barMuted, null);
+        }
+
+        public static Icon CreateMainTrayIcon(int mutedCount, int totalCount, bool anyAudioPlaying, bool[] barMuted, Color[] barColors)
         {
             const int size = 32;
             using (var bmp = new Bitmap(size, size))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 g.Clear(Color.Transparent);
 
                 bool allMuted = (totalCount > 0 && mutedCount >= totalCount);
-                bool someMuted = (mutedCount > 0 && !allMuted);
-
-                // Dark high-contrast squircle so icon pops cleanly on both dark & light Windows taskbars
-                Color bgCol = allMuted ? Color.FromArgb(245, 52, 18, 22) : Color.FromArgb(245, 22, 26, 36);
-                Color borderCol = allMuted
-                    ? Color.FromArgb(248, 113, 113)
-                    : (someMuted ? Color.FromArgb(251, 191, 36) : (anyAudioPlaying ? Color.FromArgb(52, 211, 153) : Color.FromArgb(129, 140, 248)));
-
-                using (var bgPath = CreateRoundedRect(new RectangleF(1.2f, 1.2f, 29.6f, 29.6f), 8f))
-                using (var bgBrush = new SolidBrush(bgCol))
-                using (var borderPen = new Pen(borderCol, 1.8f))
-                {
-                    g.FillPath(bgBrush, bgPath);
-                    g.DrawPath(borderPen, bgPath);
-                }
-
-                // Crisp high-contrast speaker silhouette
-                Color spkColor = allMuted ? Color.White : (someMuted ? Color.FromArgb(253, 224, 71) : Color.White);
-                PointF[] speaker = new PointF[]
-                {
-                    new PointF(5.5f, 12.2f),
-                    new PointF(9.6f, 12.2f),
-                    new PointF(15.2f, 7.2f),
-                    new PointF(15.2f, 24.8f),
-                    new PointF(9.6f, 19.8f),
-                    new PointF(5.5f, 19.8f)
-                };
-                using (var spkBrush = new SolidBrush(spkColor))
-                {
-                    g.FillPolygon(spkBrush, speaker);
-                }
-
-                if (allMuted)
-                {
-                    // Bold vibrant crimson mute X
-                    using (var xPen = new Pen(Color.FromArgb(248, 113, 113), 3.0f))
-                    {
-                        xPen.StartCap = LineCap.Round;
-                        xPen.EndCap = LineCap.Round;
-                        g.DrawLine(xPen, 18.8f, 11.2f, 25.8f, 20.8f);
-                        g.DrawLine(xPen, 25.8f, 11.2f, 18.8f, 20.8f);
-                    }
-                }
-                else
-                {
-                    // Sound wave arcs (shortened when bottom-right badge is present so zero overlap!)
-                    Color waveColor = anyAudioPlaying ? Color.FromArgb(52, 211, 153) : Color.FromArgb(186, 210, 255);
-                    using (var wavePen = new Pen(waveColor, 2.2f))
-                    {
-                        wavePen.StartCap = LineCap.Round;
-                        wavePen.EndCap = LineCap.Round;
-                        if (someMuted || anyAudioPlaying)
-                        {
-                            // Upper arc sweep leaves bottom-right quadrant clean for badge/dot
-                            g.DrawArc(wavePen, 14.5f, 10.5f, 6.5f, 10.5f, -60, 78);
-                            g.DrawArc(wavePen, 15.8f, 7.0f, 10.0f, 17.0f, -62, 68);
-                        }
-                        else
-                        {
-                            g.DrawArc(wavePen, 14.8f, 10.8f, 6.2f, 10.4f, -55, 110);
-                            g.DrawArc(wavePen, 16.0f, 7.2f, 9.8f, 17.6f, -55, 110);
-                        }
-                    }
-
-                    // Bottom-right status indicator with dark cutout ring so it stays sharp at 16x16
-                    if (someMuted)
-                    {
-                        var badgeRect = new RectangleF(16.2f, 16.2f, 14.6f, 14.6f);
-                        using (var cutout = new SolidBrush(Color.FromArgb(255, 18, 21, 28)))
-                        using (var badgeBrush = new SolidBrush(Color.FromArgb(239, 68, 68)))
-                        using (var textBrush = new SolidBrush(Color.White))
-                        using (var font = new Font("Segoe UI", 10.0f, FontStyle.Bold, GraphicsUnit.Pixel))
-                        using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        {
-                            g.FillEllipse(cutout, RectangleF.Inflate(badgeRect, 1.5f, 1.5f));
-                            g.FillEllipse(badgeBrush, badgeRect);
-                            string label = mutedCount > 9 ? "+" : mutedCount.ToString();
-                            g.DrawString(label, font, textBrush, new RectangleF(badgeRect.X, badgeRect.Y - 0.5f, badgeRect.Width, badgeRect.Height), sf);
-                        }
-                    }
-                    else if (anyAudioPlaying)
-                    {
-                        var dotRect = new RectangleF(19.5f, 19.5f, 9.8f, 9.8f);
-                        using (var cutout = new SolidBrush(Color.FromArgb(255, 18, 21, 28)))
-                        using (var dotBrush = new SolidBrush(Color.FromArgb(52, 211, 153)))
-                        {
-                            g.FillEllipse(cutout, RectangleF.Inflate(dotRect, 1.8f, 1.8f));
-                            g.FillEllipse(dotBrush, dotRect);
-                        }
-                    }
-                }
-
+                DrawObsidianEqualizerBadge(g, new RectangleF(0, 0, size, size), barMuted, barColors, allMuted, anyAudioPlaying);
                 return BitmapToManagedIcon(bmp);
             }
         }
@@ -151,80 +173,60 @@ namespace AgentMute
         public static Icon CreatePerAppTrayIcon(string shortBadge, string accentHex, bool isMuted, bool isPlaying)
         {
             const int size = 32;
-            Color accent = ParseHexColor(accentHex, Color.FromArgb(99, 102, 241));
+            Color accent = ParseHexColor(accentHex, DefaultBar1);
             string badge = FormatIconBadge(shortBadge);
 
             using (var bmp = new Bitmap(size, size))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 g.Clear(Color.Transparent);
 
-                // Rounded app tile
-                using (var tilePath = CreateRoundedRect(new RectangleF(1.5f, 1.5f, 29f, 29f), 8f))
+                // Clean Obsidian Fintech tile with crisp accent bar & glyph
+                using (var tilePath = CreateRoundedRect(new RectangleF(1.2f, 1.2f, 29.6f, 29.6f), 7.8f))
+                using (var bg = new SolidBrush(ObsidianFill))
+                using (var border = new Pen(isMuted ? Color.FromArgb(140, 244, 63, 94) : (isPlaying ? Color.FromArgb(220, 16, 185, 129) : Color.FromArgb(65, 255, 255, 255)), 1.5f))
                 {
-                    if (isMuted)
-                    {
-                        using (var bg = new SolidBrush(Color.FromArgb(245, 24, 27, 36)))
-                        using (var border = new Pen(Color.FromArgb(220, accent.R, accent.G, accent.B), 2.0f))
-                        {
-                            g.FillPath(bg, tilePath);
-                            g.DrawPath(border, tilePath);
-                        }
-                    }
-                    else
-                    {
-                        using (var bg = new LinearGradientBrush(new RectangleF(1, 1, 30, 30), accent, Darken(accent, 0.24f), 45f))
-                        {
-                            g.FillPath(bg, tilePath);
-                        }
-                        if (isPlaying)
-                        {
-                            // Crisp high-contrast white inner glow ring works even on green Codex or cyan tiles
-                            using (var ring = new Pen(Color.FromArgb(240, 255, 255, 255), 2.2f))
-                            {
-                                g.DrawPath(ring, tilePath);
-                            }
-                        }
-                    }
+                    g.FillPath(bg, tilePath);
+                    g.DrawPath(border, tilePath);
                 }
 
-                // Slightly top-left shifted glyph so bottom-right badge NEVER bites into 'A' or 'X'
-                float fontSize = badge.Length > 1 ? 11.5f : 15.0f;
-                Color glyphColor = isMuted ? Color.FromArgb(205, 226, 232, 240) : GetContrastTextColor(accent);
+                // Subtle bottom brand accent bar inside tile
+                using (var accPath = CreateRoundedRect(new RectangleF(6.5f, 25.0f, 19.0f, 2.8f), 1.4f))
+                using (var accBr = new SolidBrush(isMuted ? Color.FromArgb(90, accent.R, accent.G, accent.B) : accent))
+                {
+                    g.FillPath(accBr, accPath);
+                }
+
+                float fontSize = badge.Length > 1 ? 11.5f : 14.5f;
+                Color glyphColor = isMuted ? Color.FromArgb(150, 148, 163, 184) : Color.FromArgb(248, 250, 252);
                 using (var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var txtBrush = new SolidBrush(glyphColor))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 {
-                    g.DrawString(badge, font, txtBrush, new RectangleF(0.5f, 0.0f, 24.5f, 25.5f), sf);
+                    g.DrawString(badge, font, txtBrush, new RectangleF(1.0f, 1.0f, 26.0f, 23.0f), sf);
                 }
 
-                // Bottom-right audio state badge with clean dark cutout ring
+                // Crisp top-right micro status dot (zero overlap with glyph)
                 if (isMuted)
                 {
-                    var badgeRect = new RectangleF(17.5f, 17.5f, 13.5f, 13.5f);
-                    using (var cutout = new SolidBrush(Color.FromArgb(255, 18, 21, 28)))
-                    using (var badgeBg = new SolidBrush(Color.FromArgb(239, 68, 68)))
-                    using (var xPen = new Pen(Color.White, 2.0f))
+                    var dotRect = new RectangleF(20.5f, 3.0f, 8.5f, 8.5f);
+                    using (var cutout = new SolidBrush(ObsidianFill))
+                    using (var badgeBg = new SolidBrush(CoralMuted))
                     {
-                        xPen.StartCap = LineCap.Round;
-                        xPen.EndCap = LineCap.Round;
-                        g.FillEllipse(cutout, RectangleF.Inflate(badgeRect, 1.5f, 1.5f));
-                        g.FillEllipse(badgeBg, badgeRect);
-                        g.DrawLine(xPen, 21.5f, 21.5f, 27.0f, 27.0f);
-                        g.DrawLine(xPen, 27.0f, 21.5f, 21.5f, 27.0f);
+                        g.FillEllipse(cutout, RectangleF.Inflate(dotRect, 1.5f, 1.5f));
+                        g.FillEllipse(badgeBg, dotRect);
                     }
                 }
-                else
+                else if (isPlaying)
                 {
-                    // Distinct high-contrast active badge (white ring + vibrant green/white dot)
-                    var dotRect = new RectangleF(19.5f, 19.5f, 10.5f, 10.5f);
-                    Color dotColor = isPlaying ? Color.White : Color.FromArgb(52, 211, 153);
-                    using (var cutout = new SolidBrush(Color.FromArgb(255, 18, 21, 28)))
-                    using (var badgeBg = new SolidBrush(dotColor))
+                    var dotRect = new RectangleF(21.0f, 3.5f, 7.5f, 7.5f);
+                    using (var cutout = new SolidBrush(ObsidianFill))
+                    using (var badgeBg = new SolidBrush(Color.FromArgb(16, 185, 129)))
                     {
-                        g.FillEllipse(cutout, RectangleF.Inflate(dotRect, 1.8f, 1.8f));
+                        g.FillEllipse(cutout, RectangleF.Inflate(dotRect, 1.5f, 1.5f));
                         g.FillEllipse(badgeBg, dotRect);
                     }
                 }

@@ -3,11 +3,11 @@
 # AgentMute
 
 **Native Windows 11 taskbar control bar for AI coding agents.**  
-1-click per-app mute, live 5h/7d quota bars, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~412 KB** standalone `.exe` with **zero dependencies**.
+1-click per-app mute, live 5h/7d quota hairlines, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~423 KB** standalone `.exe` with **zero dependencies**.
 
 [![Windows 11](https://img.shields.io/badge/Windows-11%20(x64)-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/schadowere/AgentMute/releases/latest)
 [![.NET 4.8 Native](https://img.shields.io/badge/.NET%204.8-Native%20Win32-512BD4?style=flat-square)](#under-the-hood)
-[![Size](https://img.shields.io/badge/Binary-~412%20KB-10B981?style=flat-square)](#build-from-source)
+[![Size](https://img.shields.io/badge/Binary-~423%20KB-10B981?style=flat-square)](#build-from-source)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)](LICENSE)
 [![Download Latest](https://img.shields.io/github/v/release/schadowere/AgentMute?style=flat-square&label=Download&color=10B981)](https://github.com/schadowere/AgentMute/releases/latest)
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/schadowere)
@@ -37,7 +37,7 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side all day, two 
     <td align="center" width="52%">
       <img src="docs/screenshots/flyout-mixer.png" alt="AgentMute Quick Mixer Flyout" width="380" />
       <br />
-      <sub><b>Quick Mixer Flyout</b> — Per-app WASAPI sliders, Call Auto-Mute status &amp; Smart Recommender</sub>
+      <sub><b>Bento Quick Mixer</b> — Per-app WASAPI sliders, Call Auto-Mute &amp; split 5h/7d metric cards</sub>
     </td>
     <td align="center" width="48%">
       <img src="docs/screenshots/hover-card.png" alt="AgentMute Hover Telemetry Card" width="260" />
@@ -51,12 +51,14 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side all day, two 
 
 ## Features
 
-- **Borderless Per-Pixel Alpha Taskbar Strip** — Uses native `WS_EX_LAYERED` + `UpdateLayeredWindow` (`Format32bppPArgb`) with zero background box on any Windows 11 taskbar. Automatically hides on fullscreen games/videos, auto-hidden taskbars, and `Win+Shift+S` Snipping Tool overlays.
+- **Borderless Fintech Micro-Hairline Strip** — Uses native `WS_EX_LAYERED` + `UpdateLayeredWindow` (`Format32bppPArgb`) with crisp tabular percentages, `5H`/`7D` labels, and thin AI-colored hairline meters directly inside your Windows 11 taskbar. Automatically adapts to Dark, Accent/Mica, and Light themes and hides on fullscreen games, auto-hidden taskbars, and `Win+Shift+S` Snipping Tool overlays.
+- **Obsidian Equalizer Tray Icon** — Minimal dark-squircle icon with 3 vertical AI-colored bars that dynamically dim with a coral indicator dot for each individually muted agent (or a clean slash when all are silenced).
 - **1-Click Split Controls (Zero Focus Steal)**
-  - **Left (App Icon + Speaker):** Instant Mute / Unmute with cross-device WASAPI **Sticky Mute** (re-mutes automatically if the app spawns a new audio session).
-  - **Right (Quota Bars):** 1-click **Window Focus Jump** straight to that agent (restores minimized windows and clears the done dot).
+  - **Left (Real App Icon + Speaker):** Instant Mute / Unmute with cross-device WASAPI **Sticky Mute** (re-mutes automatically if the app spawns a new audio session).
+  - **Right (5H / 7D Hairlines):** 1-click **Window Focus Jump** straight to that agent (restores minimized windows and clears the done dot).
   - **Mouse Wheel:** Fine-tune volume in ±5% steps · **Alt + Drag:** Slide anywhere along the taskbar · **`Ctrl + Alt + M`:** Global mute-all hotkey.
 - **Theme-Adaptive Real App Icons** — Extracts crisp native icons at runtime from the MSIX packages or `.exe` files already installed on your PC (e.g., white Codex rosette on dark taskbars, dark rosette on light taskbars) with clean monogram fallbacks. Zero third-party artwork bundled in the repo.
+- **Bento Metric Mixer & Obsidian Sidebar Settings** — Modern dark-obsidian Bento flyout with split 5h/7d metric tiles in each agent's brand color, plus a clean sidebar Settings window with monochrome toggle switches and custom segmented controls.
 - **Call Auto-Mute** — Monitors Windows WASAPI microphone capture sessions (Discord, Teams, Zoom, OBS, Slack, Webex, WhatsApp, and browser Meet/Zoom tabs). Silences your AI agents automatically when you join a call and restores sound when you hang up.
 - **Live Agent Activity Dot** — Subtle pulsing green (**Working**) and amber (**Done / Waiting**) dot beside each icon, plus an optional synthesized completion chime.
 - **Burn-Rate Forecast & Smart Recommender** — Tracks quota velocity (`%/h`), predicts if you'll hit the limit before reset, renders a trend sparkline, and suggests switching to another agent with higher remaining quota.
@@ -85,7 +87,7 @@ cd AgentMute
 .\dist\AgentMute.exe --self-test
 ```
 
-This builds `dist\AgentMute.exe` (~412 KB), writes `dist\SHA256SUMS.txt`, and runs all 19 built-in self-tests.
+This builds `dist\AgentMute.exe` (~423 KB), writes `dist\SHA256SUMS.txt`, and runs all 19 built-in self-tests.
 
 *(Optional)* To build a bilingual Windows setup wizard via [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 

@@ -16,12 +16,15 @@ function New-AppIconPngBytes([int]$size) {
     $bmp = New-Object System.Drawing.Bitmap($size, $size)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $pad = $size * 0.06
-    $w = $size - ($pad * 2)
-    $r = $size * 0.24
-    $d = $r * 2
+    $u = $size / 64.0
+    $pad = 2.0 * $u
+    $w = $size - ($pad * 2.0)
+    $r = 15.0 * $u
+    $d = $r * 2.0
+
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
     $path.AddArc($pad, $pad, $d, $d, 180, 90)
     $path.AddArc($pad + $w - $d, $pad, $d, $d, 270, 90)
@@ -29,38 +32,50 @@ function New-AppIconPngBytes([int]$size) {
     $path.AddArc($pad, $pad + $w - $d, $d, $d, 90, 90)
     $path.CloseFigure()
 
-    $rect = New-Object System.Drawing.RectangleF($pad, $pad, $w, $w)
-    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-        $rect,
-        [System.Drawing.Color]::FromArgb(255, 99, 102, 241),
-        [System.Drawing.Color]::FromArgb(255, 67, 56, 202),
-        45.0
-    )
+    # Obsidian Equalizer squircle (#0D1017) + crisp specular hairline rim
+    $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 13, 16, 23))
     $g.FillPath($bgBrush, $path)
 
-    $u = $size / 32.0
-    $pts = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF((6.5 * $u), (12.5 * $u))),
-        (New-Object System.Drawing.PointF((11.0 * $u), (12.5 * $u))),
-        (New-Object System.Drawing.PointF((16.8 * $u), (7.5 * $u))),
-        (New-Object System.Drawing.PointF((16.8 * $u), (24.5 * $u))),
-        (New-Object System.Drawing.PointF((11.0 * $u), (19.5 * $u))),
-        (New-Object System.Drawing.PointF((6.5 * $u), (19.5 * $u)))
-    )
-    $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-    $g.FillPolygon($whiteBrush, $pts)
+    $rimPad = 2.75 * $u
+    $rimW = $size - ($rimPad * 2.0)
+    $rimR = 14.25 * $u
+    $rimD = $rimR * 2.0
+    $rimPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $rimPath.AddArc($rimPad, $rimPad, $rimD, $rimD, 180, 90)
+    $rimPath.AddArc($rimPad + $rimW - $rimD, $rimPad, $rimD, $rimD, 270, 90)
+    $rimPath.AddArc($rimPad + $rimW - $rimD, $rimPad + $rimW - $rimD, $rimD, $rimD, 0, 90)
+    $rimPath.AddArc($rimPad, $rimPad + $rimW - $rimD, $rimD, $rimD, 90, 90)
+    $rimPath.CloseFigure()
 
-    $wavePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 110, 231, 183), [float]([Math]::Max(1.6, 2.2 * $u)))
-    $wavePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $wavePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $g.DrawArc($wavePen, [float](15.8 * $u), [float](11.2 * $u), [float](6.0 * $u), [float](9.6 * $u), -55, 110)
-    $g.DrawArc($wavePen, [float](16.8 * $u), [float](7.6 * $u), [float](9.6 * $u), [float](16.8 * $u), -55, 110)
+    $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(42, 255, 255, 255), [float]([Math]::Max(1.0, 1.5 * $u)))
+    $g.DrawPath($rimPen, $rimPath)
+
+    # 3 crisp vertical AI brand equalizer bars (Claude #E07A5F, Antigravity #5B8DEF, Codex #10A37F)
+    $bars = @(
+        @{ X = 14.0; Y = 23.0; W = 9.0; H = 25.0; C = [System.Drawing.Color]::FromArgb(255, 224, 122, 95) },
+        @{ X = 27.5; Y = 15.0; W = 9.0; H = 33.0; C = [System.Drawing.Color]::FromArgb(255, 91, 141, 239) },
+        @{ X = 41.0; Y = 27.0; W = 9.0; H = 21.0; C = [System.Drawing.Color]::FromArgb(255, 16, 163, 127) }
+    )
+    foreach ($b in $bars) {
+        $bx = $b.X * $u; $by = $b.Y * $u; $bw = $b.W * $u; $bh = $b.H * $u
+        $br = [Math]::Min($bw, $bh) / 2.0
+        $bd = $br * 2.0
+        $bp = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $bp.AddArc($bx, $by, $bd, $bd, 180, 90)
+        $bp.AddArc($bx + $bw - $bd, $by, $bd, $bd, 270, 90)
+        $bp.AddArc($bx + $bw - $bd, $by + $bh - $bd, $bd, $bd, 0, 90)
+        $bp.AddArc($bx, $by + $bh - $bd, $bd, $bd, 90, 90)
+        $bp.CloseFigure()
+        $bBrush = New-Object System.Drawing.SolidBrush($b.C)
+        $g.FillPath($bBrush, $bp)
+        $bBrush.Dispose(); $bp.Dispose()
+    }
 
     $ms = New-Object System.IO.MemoryStream
     $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $bytes = $ms.ToArray()
 
-    $ms.Dispose(); $wavePen.Dispose(); $whiteBrush.Dispose(); $bgBrush.Dispose(); $path.Dispose(); $g.Dispose(); $bmp.Dispose()
+    $ms.Dispose(); $rimPen.Dispose(); $rimPath.Dispose(); $bgBrush.Dispose(); $path.Dispose(); $g.Dispose(); $bmp.Dispose()
     return ,$bytes
 }
 

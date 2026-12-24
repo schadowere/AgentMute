@@ -183,19 +183,23 @@ namespace AgentMute
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int RegisterWindowMessage(string lpString);
 
-        // Pure borderless per-pixel alpha palette (ZERO boxes/frames around modules on ANY taskbar!)
-        // Alpha=2..3 (~1%) is visually invisible on dark/purple/light taskbars while surviving 32bppPArgb for Win32 hit-testing.
-        private static readonly Color HitBoxIdleDark = Color.FromArgb(3, 16, 18, 24);
+        // Fintech Micro-Hairline (Taskbar A) — 100% borderless per-pixel alpha palette
+        // Alpha=3 (~1%) is visually invisible on dark/purple/light taskbars while surviving 32bppPArgb for Win32 hit-testing.
+        private static readonly Color HitBoxIdleDark = Color.FromArgb(3, 13, 16, 23);
         private static readonly Color HitBoxIdleLight = Color.FromArgb(2, 255, 255, 255);
-        private static readonly Color DarkTrack = Color.FromArgb(148, 14, 16, 22);
-        private static readonly Color DarkText = Color.FromArgb(245, 248, 252);
-        private static readonly Color DarkTextDim = Color.FromArgb(165, 178, 198);
+        private static readonly Color DockDivDark = Color.FromArgb(24, 255, 255, 255);
+        private static readonly Color DarkTrack = Color.FromArgb(34, 255, 255, 255);
+        private static readonly Color DarkText = Color.FromArgb(248, 250, 252);
+        private static readonly Color DarkTextSec = Color.FromArgb(186, 198, 214);
+        private static readonly Color DarkTextDim = Color.FromArgb(132, 146, 168);
 
-        private static readonly Color LightTrack = Color.FromArgb(158, 190, 199, 214);
-        private static readonly Color LightText = Color.FromArgb(24, 28, 36);
-        private static readonly Color LightTextDim = Color.FromArgb(90, 104, 126);
+        private static readonly Color DockDivLight = Color.FromArgb(28, 15, 23, 42);
+        private static readonly Color LightTrack = Color.FromArgb(38, 15, 23, 42);
+        private static readonly Color LightText = Color.FromArgb(15, 23, 42);
+        private static readonly Color LightTextSec = Color.FromArgb(51, 65, 85);
+        private static readonly Color LightTextDim = Color.FromArgb(100, 116, 139);
 
-        private static readonly Color RedMuted = Color.FromArgb(239, 68, 68);
+        private static readonly Color RedMuted = Color.FromArgb(244, 63, 94);
         private static readonly Color GreenPlaying = Color.FromArgb(52, 211, 153);
         private static readonly Color AmberAttention = Color.FromArgb(245, 158, 11);
         private static readonly Color AccentFallback = Color.FromArgb(91, 141, 239);
@@ -239,6 +243,8 @@ namespace AgentMute
         private float _scale = 1.0f;
         private Font _fontLetter;
         private Font _fontBarPct;
+        private Font _fontSubPct;
+        private Font _fontTag;
 
         private class ModuleHit
         {
@@ -473,8 +479,10 @@ namespace AgentMute
         private void RebuildFonts()
         {
             DisposeFonts();
-            _fontLetter = new Font("Segoe UI", 8.0f, FontStyle.Bold);
-            _fontBarPct = new Font("Segoe UI Semibold", 7.3f, FontStyle.Regular);
+            _fontLetter = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            _fontBarPct = new Font("Segoe UI Semibold", 8.4f, FontStyle.Regular);
+            _fontSubPct = new Font("Segoe UI", 7.6f, FontStyle.Regular);
+            _fontTag = new Font("Segoe UI", 6.2f, FontStyle.Regular);
         }
 
         private float S(float px) { return px * _scale; }
@@ -592,12 +600,11 @@ namespace AgentMute
         {
             int count = GetVisibleModuleCount();
             int padX = Si(4);
-            int gap = Si(5);
-            int modW = Si(78);
-            int callW = IsCallBadgeVisible() ? Si(26) : 0;
+            int modW = Si(92);
+            int callW = IsCallBadgeVisible() ? Si(24) : 0;
 
-            int totalW = Math.Max(Si(86), padX * 2 + callW + (count * modW) + (Math.Max(0, count - 1) * gap));
-            int targetH = Si(38);
+            int totalW = Math.Max(Si(96), padX * 2 + callW + (count * modW));
+            int targetH = Si(42);
 
             RECT barRect;
             IntPtr shellTray = FindWindow("Shell_TrayWnd", null);
@@ -606,7 +613,7 @@ namespace AgentMute
                 int barH = barRect.Bottom - barRect.Top;
                 if (barH >= Si(32) && barH <= Si(96))
                 {
-                    targetH = Math.Max(Si(34), Math.Min(Si(40), barH - Si(8)));
+                    targetH = Math.Max(Si(38), Math.Min(Si(44), barH - Si(4)));
                 }
             }
 
@@ -1039,36 +1046,51 @@ namespace AgentMute
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.CompositingQuality = CompositingQuality.HighQuality;
 
-            // Pure 100% transparent backdrop so ONLY pills & logos sit over ANY taskbar color/Mica!
+            // 100% pure transparent borderless canvas (Taskbar A — Fintech Micro-Hairline)
             g.Clear(Color.Transparent);
             _hits.Clear();
             _callBadgeRect = RectangleF.Empty;
 
-            int padX = Si(4);
-            int padY = Si(2);
-            int gap = Si(5);
-            int modW = Si(78);
-            int modH = Math.Max(Si(30), height - padY * 2);
+            float padX = S(4);
+            float padY = S(2);
+            float modW = S(92);
+            float modH = Math.Max(S(34), height - padY * 2f);
 
             float x = padX;
+            bool drewAnyBefore = false;
 
             // Optional sleek Call-Focus Mic Badge (ONLY shown while actively in a call!)
             if (IsCallBadgeVisible())
             {
-                _callBadgeRect = new RectangleF(x, padY + S(2), Si(21), modH - S(4));
+                _callBadgeRect = new RectangleF(x, padY, S(21), modH);
+                using (var hb = new SolidBrush(_isLightTaskbar ? HitBoxIdleLight : HitBoxIdleDark))
+                {
+                    g.FillRectangle(hb, _callBadgeRect);
+                }
                 DrawCallMicBadge(g, _callBadgeRect);
-                x += Si(26);
+                x += S(24);
+                drewAnyBefore = true;
             }
 
             if (_config != null && _config.Apps != null)
             {
                 int count = GetVisibleModuleCount();
+                Color divCol = _isLightTaskbar ? DockDivLight : DockDivDark;
                 for (int i = 0; i < count; i++)
                 {
+                    if (drewAnyBefore)
+                    {
+                        using (var divPen = new Pen(divCol, Math.Max(1f, S(1f))))
+                        {
+                            g.DrawLine(divPen, x, padY + S(6), x, padY + modH - S(6));
+                        }
+                    }
+
                     var app = _config.Apps[i];
                     var rect = new RectangleF(x, padY, modW, modH);
                     DrawCompanyModule(g, app, rect);
-                    x += modW + gap;
+                    x += modW;
+                    drewAnyBefore = true;
                 }
             }
         }
@@ -1076,28 +1098,23 @@ namespace AgentMute
         private void DrawCallMicBadge(Graphics g, RectangleF rect)
         {
             float pulse = 0.5f + 0.5f * (float)Math.Sin(_pulsePhase);
-            int alpha = (int)(170 + 85 * pulse);
-            using (var hb = new SolidBrush(_isLightTaskbar ? HitBoxIdleLight : HitBoxIdleDark))
-            {
-                g.FillRectangle(hb, rect);
-            }
+            int alpha = (int)(175 + 80 * pulse);
 
-            // Crisp borderless pulsing mini microphone glyph
             float cx = rect.X + rect.Width / 2f;
             float cy = rect.Y + rect.Height / 2f;
-            Color micCol = Color.FromArgb(alpha, 248, 113, 113);
+            Color micCol = Color.FromArgb(alpha, 244, 63, 94);
             using (var br = new SolidBrush(micCol))
             using (var pen = new Pen(micCol, S(1.4f)))
             {
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
-                using (var cap = IconRenderer.CreateRoundedRect(new RectangleF(cx - S(2.6f), cy - S(6.0f), S(5.2f), S(8.0f)), S(2.6f)))
+                using (var cap = IconRenderer.CreateRoundedRect(new RectangleF(cx - S(2.5f), cy - S(5.8f), S(5.0f), S(7.8f)), S(2.5f)))
                 {
                     g.FillPath(br, cap);
                 }
-                g.DrawArc(pen, cx - S(4.5f), cy - S(3.2f), S(9.0f), S(7.4f), 0, 180);
-                g.DrawLine(pen, cx, cy + S(4.2f), cx, cy + S(6.5f));
-                g.DrawLine(pen, cx - S(2.5f), cy + S(6.5f), cx + S(2.5f), cy + S(6.5f));
+                g.DrawArc(pen, cx - S(4.4f), cy - S(3.0f), S(8.8f), S(7.2f), 0, 180);
+                g.DrawLine(pen, cx, cy + S(4.2f), cx, cy + S(6.4f));
+                g.DrawLine(pen, cx - S(2.4f), cy + S(6.4f), cx + S(2.4f), cy + S(6.4f));
             }
         }
 
@@ -1121,30 +1138,24 @@ namespace AgentMute
             bool isMuted = st.IsMuted;
             bool isPlaying = !isMuted && st.PeakLevel > 0.015f;
             Color companyColor = IconRenderer.ParseHexColor(app.AccentHex, AccentFallback);
-
             float pulse = 0.5f + 0.5f * (float)Math.Sin(_pulsePhase);
 
-            // 100% borderless invisible hit-surface (ZERO box/frame when idle, muted, working, waiting or hovered!)
-            using (var br = new SolidBrush(_isLightTaskbar ? HitBoxIdleLight : HitBoxIdleDark))
+            // Invisible hit-surface (Alpha=3) keeps entire borderless module clickable on any taskbar
+            using (var hb = new SolidBrush(_isLightTaskbar ? HitBoxIdleLight : HitBoxIdleDark))
             {
-                g.FillRectangle(br, rect);
+                g.FillRectangle(hb, rect);
             }
 
-            // Split interactive zones: Left (23px) = 1-Click Mute/Unmute; Right = 1-Click Jump to Window / Flyout
-            float leftW = S(21);
-            var muteZone = new RectangleF(rect.X, rect.Y, leftW + S(2), rect.Height);
-            var focusZone = new RectangleF(muteZone.Right, rect.Y, rect.Right - muteZone.Right, rect.Height);
+            // Left column: Real App Icon (top) + Crisp Speaker Toggle (bottom) = 1-Click Mute/Unmute (zero focus steal!)
+            float leftColX = rect.X + S(6.5f);
+            float leftColW = S(20.0f);
+            float splitX = leftColX + leftColW + S(4.5f);
+            var muteZone = new RectangleF(rect.X, rect.Y, splitX - rect.X, rect.Height);
+            var focusZone = new RectangleF(splitX, rect.Y, rect.Right - splitX, rect.Height);
 
-            float innerPadY = S(2);
-            float halfH = (rect.Height - innerPadY * 2) / 2f;
-
-            var logoSlot = new RectangleF(rect.X + S(1), rect.Y + innerPadY - S(0.5f), leftW, halfH);
-            float glyphDim = S(15.0f);
-            var glyphRect = new RectangleF(
-                logoSlot.X + (logoSlot.Width - glyphDim) / 2f,
-                logoSlot.Y + (logoSlot.Height - glyphDim) / 2f,
-                glyphDim,
-                glyphDim);
+            float topSlotY = rect.Y + S(1.5f);
+            float iconSize = S(16.5f);
+            var glyphRect = new RectangleF(leftColX + (leftColW - iconSize) / 2f, topSlotY + S(1.0f), iconSize, iconSize);
 
             if (!BrandIcons.DrawBrandGlyph(g, app, glyphRect, companyColor, _isLightTaskbar))
             {
@@ -1152,19 +1163,19 @@ namespace AgentMute
                 using (var lBr = new SolidBrush(companyColor))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                 {
-                    g.DrawString(letter, _fontLetter, lBr, logoSlot, sf);
+                    g.DrawString(letter, _fontLetter, lBr, glyphRect, sf);
                 }
             }
 
-            // Tiny live activity dot top-right of icon (subtle dark ring ensures crisp contrast over colorful app icons!)
+            // Subtle pulsing activity dot on top-right of the real app icon
             if (isWorking || isWaiting)
             {
                 Color dotCol = isWaiting ? AmberAttention : GreenPlaying;
-                int dotAlpha = (int)(160 + 95 * pulse);
-                float ds = S(4.8f);
-                float dx = rect.X + leftW - ds - S(0.2f);
-                float dy = rect.Y + S(1.4f);
-                using (var haloBr = new SolidBrush(_isLightTaskbar ? Color.FromArgb(205, 240, 243, 248) : Color.FromArgb(225, 16, 18, 24)))
+                int dotAlpha = (int)(165 + 90 * pulse);
+                float ds = S(4.6f);
+                float dx = glyphRect.Right - ds + S(1.8f);
+                float dy = glyphRect.Y - S(1.2f);
+                using (var haloBr = new SolidBrush(_isLightTaskbar ? Color.FromArgb(225, 240, 243, 248) : Color.FromArgb(230, 18, 20, 26)))
                 using (var dBr = new SolidBrush(Color.FromArgb(dotAlpha, dotCol)))
                 {
                     g.FillEllipse(haloBr, dx - S(1.0f), dy - S(1.0f), ds + S(2.0f), ds + S(2.0f));
@@ -1172,134 +1183,137 @@ namespace AgentMute
                 }
             }
 
-            // Crisp sound/mute speaker right underneath the company monogram (ONLY indicator for muted state!)
+            // Crisp speaker toggle directly underneath the app icon
             float spkSize = S(12.5f);
-            float spkX = rect.X + S(1) + (leftW - spkSize) / 2f;
-            float spkY = rect.Y + innerPadY + halfH + (halfH - spkSize) / 2f;
+            float spkX = leftColX + (leftColW - spkSize) / 2f;
+            float spkY = rect.Bottom - spkSize - S(2.8f);
             Color spkColor = isMuted
                 ? RedMuted
-                : (isPlaying ? GreenPlaying : (_isLightTaskbar ? LightText : DarkText));
+                : (isPlaying ? GreenPlaying : (_isLightTaskbar ? LightText : Color.FromArgb(226, 232, 240)));
             DrawSpeakerIcon(g, spkX, spkY, spkSize, isMuted, spkColor);
 
-            // Right stacked 5H + 7D progress pills in crisp company accent color
-            float barsX = rect.X + leftW + S(2.5f);
-            float barsW = Math.Max(S(32), rect.Right - barsX - S(3));
-            float barGap = S(2.5f);
-            float barH = Math.Max(S(11), (rect.Height - innerPadY * 2 - barGap) / 2f);
-
-            var topBarRect = new RectangleF(barsX, rect.Y + innerPadY, barsW, barH);
-            var botBarRect = new RectangleF(barsX, topBarRect.Bottom + barGap, barsW, barH);
-
-            Color primaryFill = companyColor;
-            Color secondaryFill = Color.FromArgb(205, companyColor.R, companyColor.G, companyColor.B);
+            // Right column: Crisp tabular percentages + micro 5H/7D labels over sleek 2.8px AI-colored hairline meters
+            float colX = splitX + S(1.0f);
+            float colW = Math.Max(S(46), rect.Right - colX - S(7.5f));
 
             QuotaWindow w1 = (q != null) ? q.Primary : null;
             QuotaWindow w2 = (q != null) ? q.Secondary : null;
             string topFallback = (q != null) ? q.StripTopText : null;
             string botFallback = (q != null) ? q.StripBottomText : null;
 
-            bool singleBarMode = (w1 != null || !string.IsNullOrEmpty(topFallback)) &&
-                                 w2 == null && string.IsNullOrEmpty(botFallback);
-            if (singleBarMode)
+            bool singleMode = (w1 != null || !string.IsNullOrEmpty(topFallback)) &&
+                              w2 == null && string.IsNullOrEmpty(botFallback);
+
+            if (singleMode)
             {
-                float singleH = Math.Min(rect.Height - innerPadY * 2, S(16.5f));
-                float singleY = rect.Y + (rect.Height - singleH) / 2f;
-                DrawCompactQuotaPill(g, new RectangleF(barsX, singleY, barsW, singleH), w1, topFallback, primaryFill);
+                float rowH = S(18.0f);
+                float rowY = rect.Y + (rect.Height - rowH) / 2f;
+                DrawHairlineQuotaRow(g, new RectangleF(colX, rowY, colW, rowH), w1, topFallback, companyColor, true);
             }
             else
             {
-                DrawCompactQuotaPill(g, topBarRect, w1, topFallback, primaryFill);
-                DrawCompactQuotaPill(g, botBarRect, w2, botFallback, secondaryFill);
+                float rowGap = S(2.5f);
+                float rowH = (rect.Height - S(3.0f) - rowGap) / 2f;
+                float r1Y = rect.Y + S(1.5f);
+                float r2Y = r1Y + rowH + rowGap;
+                DrawHairlineQuotaRow(g, new RectangleF(colX, r1Y, colW, rowH), w1, topFallback, companyColor, true);
+                DrawHairlineQuotaRow(g, new RectangleF(colX, r2Y, colW, rowH), w2, botFallback, companyColor, false);
             }
 
             _hits.Add(new ModuleHit { AppId = app.Id, FullRect = rect, MuteRect = muteZone, FocusRect = focusZone });
         }
 
-        private void DrawCompactQuotaPill(Graphics g, RectangleF rect, QuotaWindow win, string fallbackText, Color fillColor)
+        private static double? ComputeRemainingPercent(QuotaWindow win)
         {
-            Color trackCol = _isLightTaskbar ? LightTrack : DarkTrack;
-            float rad = S(3.5f);
-
-            using (var trackPath = IconRenderer.CreateRoundedRect(rect, rad))
-            {
-                using (var trackBr = new SolidBrush(trackCol))
-                {
-                    g.FillPath(trackBr, trackPath);
-                }
-
-                if (win != null)
-                {
-                    bool windowResetPassed = win.ResetsAtUtc.HasValue && win.ResetsAtUtc.Value <= DateTime.UtcNow;
-                    double roundedUsed = windowResetPassed ? 0.0 : Math.Round(win.UsedPercent);
-                    double rem = Math.Max(0, Math.Min(100, 100 - roundedUsed));
-
-                    Color effectiveFill = (rem <= 15.0) ? Color.FromArgb(239, 68, 68) : fillColor;
-                    float fillW = rem > 0 ? Math.Max(S(5), rect.Width * (float)(rem / 100.0)) : 0f;
-
-                    if (fillW > 0.5f)
-                    {
-                        var state = g.Save();
-                        try
-                        {
-                            g.SetClip(trackPath, CombineMode.Intersect);
-                            var fillRect = new RectangleF(rect.X, rect.Y, Math.Min(rect.Width, fillW), rect.Height);
-                            using (var fillPath = IconRenderer.CreateRoundedRect(fillRect, rad))
-                            using (var fillBr = new SolidBrush(effectiveFill))
-                            {
-                                g.FillPath(fillBr, fillPath);
-                            }
-                        }
-                        finally
-                        {
-                            g.Restore(state);
-                        }
-                    }
-
-                    string txt = string.Format("{0:0}%", rem);
-                    DrawLegibleCenteredBarText(g, rect, txt, rem);
-                }
-                else if (!string.IsNullOrEmpty(fallbackText))
-                {
-                    int tintAlpha = _isLightTaskbar ? 62 : 76;
-                    using (var tintBr = new SolidBrush(Color.FromArgb(tintAlpha, fillColor.R, fillColor.G, fillColor.B)))
-                    {
-                        g.FillPath(tintBr, trackPath);
-                    }
-
-                    Color fg = _isLightTaskbar ? LightText : Color.FromArgb(242, 246, 252);
-                    using (var fgBr = new SolidBrush(fg))
-                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
-                    {
-                        g.DrawString(fallbackText, _fontBarPct, fgBr, rect, sf);
-                    }
-                }
-                else
-                {
-                    using (var dimBr = new SolidBrush(_isLightTaskbar ? LightTextDim : DarkTextDim))
-                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    {
-                        g.DrawString("—", _fontBarPct, dimBr, rect, sf);
-                    }
-                }
-            }
+            if (win == null) return null;
+            bool resetPassed = win.ResetsAtUtc.HasValue && win.ResetsAtUtc.Value <= DateTime.UtcNow;
+            double roundedUsed = resetPassed ? 0.0 : Math.Round(win.UsedPercent);
+            return Math.Max(0.0, Math.Min(100.0, 100.0 - roundedUsed));
         }
 
-        private void DrawLegibleCenteredBarText(Graphics g, RectangleF rect, string text, double remPercent)
+        private static string FormatCompactWindowTag(QuotaWindow win, bool isPrimary)
         {
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            if (win == null || string.IsNullOrWhiteSpace(win.Label)) return isPrimary ? "5H" : "7D";
+            string raw = win.Label.Trim().ToUpperInvariant();
+            if (raw.IndexOf("5H", StringComparison.OrdinalIgnoreCase) >= 0) return "5H";
+            if (raw.IndexOf("7D", StringComparison.OrdinalIgnoreCase) >= 0 || raw.IndexOf("WEEK", StringComparison.OrdinalIgnoreCase) >= 0) return "7D";
+            if (raw.Length <= 3) return raw;
+            return isPrimary ? "5H" : "7D";
+        }
+
+        private void DrawHairlineQuotaRow(Graphics g, RectangleF rect, QuotaWindow win, string fallbackText, Color brandColor, bool isPrimary)
+        {
+            double? rem = ComputeRemainingPercent(win);
+            float barH = isPrimary ? S(2.8f) : S(2.5f);
+            float barY = rect.Bottom - barH;
+            float textH = Math.Max(S(10), barY - rect.Y - S(1.0f));
+
+            Color pctCol = rem.HasValue && rem.Value <= 15.0
+                ? RedMuted
+                : (_isLightTaskbar
+                    ? (isPrimary ? LightText : LightTextSec)
+                    : (isPrimary ? DarkText : DarkTextSec));
+            Color tagCol = _isLightTaskbar ? LightTextDim : DarkTextDim;
+
+            string pctTxt = rem.HasValue
+                ? string.Format("{0:0}%", rem.Value)
+                : (!string.IsNullOrEmpty(fallbackText) ? fallbackText : "—");
+            string tagTxt = rem.HasValue ? FormatCompactWindowTag(win, isPrimary) : "";
+
+            using (var pctBr = new SolidBrush(pctCol))
+            using (var tagBr = new SolidBrush(tagCol))
+            using (var sfL = (StringFormat)StringFormat.GenericTypographic.Clone())
+            using (var sfR = (StringFormat)StringFormat.GenericTypographic.Clone())
             {
-                bool useDarkOnLightTrack = _isLightTaskbar && remPercent < 55.0;
-                if (!useDarkOnLightTrack)
+                sfL.Alignment = StringAlignment.Near;
+                sfL.LineAlignment = StringAlignment.Center;
+                sfL.FormatFlags |= StringFormatFlags.NoWrap;
+                sfL.Trimming = StringTrimming.None;
+
+                sfR.Alignment = StringAlignment.Far;
+                sfR.LineAlignment = StringAlignment.Center;
+                sfR.FormatFlags |= StringFormatFlags.NoWrap;
+                sfR.Trimming = StringTrimming.None;
+
+                Font pctFont = isPrimary ? _fontBarPct : _fontSubPct;
+                g.DrawString(pctTxt, pctFont, pctBr, new RectangleF(rect.X, rect.Y, rect.Width, textH), sfL);
+                if (!string.IsNullOrEmpty(tagTxt))
                 {
-                    using (var shadow = new SolidBrush(Color.FromArgb(145, 10, 12, 18)))
-                    {
-                        g.DrawString(text, _fontBarPct, shadow, new RectangleF(rect.X + S(0.6f), rect.Y + S(0.6f), rect.Width, rect.Height), sf);
-                    }
+                    g.DrawString(tagTxt, _fontTag, tagBr, new RectangleF(rect.X, rect.Y + S(0.6f), rect.Width, textH), sfR);
                 }
-                Color fg = useDarkOnLightTrack ? LightText : Color.White;
-                using (var fgBr = new SolidBrush(fg))
+            }
+
+            // Sleek horizontal micro-hairline meter directly beneath the numbers
+            var trackRect = new RectangleF(rect.X, barY, rect.Width, barH);
+            using (var trackPath = IconRenderer.CreateRoundedRect(trackRect, barH / 2f))
+            using (var trackBr = new SolidBrush(_isLightTaskbar ? LightTrack : DarkTrack))
+            {
+                g.FillPath(trackBr, trackPath);
+
+                if (rem.HasValue && rem.Value > 0.0)
                 {
-                    g.DrawString(text, _fontBarPct, fgBr, rect, sf);
+                    int alpha = isPrimary ? 255 : 200;
+                    Color fillCol = (rem.Value <= 15.0)
+                        ? Color.FromArgb(alpha, RedMuted.R, RedMuted.G, RedMuted.B)
+                        : Color.FromArgb(alpha, brandColor.R, brandColor.G, brandColor.B);
+                    float fillW = Math.Max(barH, rect.Width * (float)(rem.Value / 100.0));
+                    fillW = Math.Min(rect.Width, fillW);
+                    var fillRect = new RectangleF(rect.X, barY, fillW, barH);
+
+                    var state = g.Save();
+                    try
+                    {
+                        g.SetClip(trackPath, CombineMode.Intersect);
+                        using (var fillPath = IconRenderer.CreateRoundedRect(fillRect, barH / 2f))
+                        using (var fillBr = new SolidBrush(fillCol))
+                        {
+                            g.FillPath(fillBr, fillPath);
+                        }
+                    }
+                    finally
+                    {
+                        g.Restore(state);
+                    }
                 }
             }
         }
@@ -1541,6 +1555,8 @@ namespace AgentMute
         {
             if (_fontLetter != null) { _fontLetter.Dispose(); _fontLetter = null; }
             if (_fontBarPct != null) { _fontBarPct.Dispose(); _fontBarPct = null; }
+            if (_fontSubPct != null) { _fontSubPct.Dispose(); _fontSubPct = null; }
+            if (_fontTag != null) { _fontTag.Dispose(); _fontTag = null; }
         }
 
         protected override void Dispose(bool disposing)
@@ -1584,14 +1600,14 @@ namespace AgentMute
         [DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(IntPtr hwnd);
 
-        private static readonly Color BgCard = Color.FromArgb(22, 24, 30);
-        private static readonly Color TrackBg = Color.FromArgb(44, 48, 58);
-        private static readonly Color Divider = Color.FromArgb(40, 44, 54);
-        private static readonly Color TextPrimary = Color.FromArgb(241, 245, 249);
-        private static readonly Color TextSecondary = Color.FromArgb(165, 177, 196);
-        private static readonly Color TextMuted = Color.FromArgb(108, 120, 140);
-        private static readonly Color RedMuted = Color.FromArgb(239, 68, 68);
-        private static readonly Color GreenActive = Color.FromArgb(16, 185, 129);
+        private static readonly Color BgCard = Color.FromArgb(10, 12, 18);
+        private static readonly Color TrackBg = Color.FromArgb(24, 29, 40);
+        private static readonly Color Divider = Color.FromArgb(28, 33, 45);
+        private static readonly Color TextPrimary = Color.FromArgb(248, 250, 252);
+        private static readonly Color TextSecondary = Color.FromArgb(148, 163, 184);
+        private static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
+        private static readonly Color RedMuted = Color.FromArgb(244, 63, 94);
+        private static readonly Color GreenActive = Color.FromArgb(16, 163, 127);
         private static readonly Color AmberWarn = Color.FromArgb(245, 158, 11);
 
         private TrackedAppProfile _app;

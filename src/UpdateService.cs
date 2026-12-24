@@ -25,7 +25,7 @@ namespace AgentMute
     /// </summary>
     public class UpdateService
     {
-        public const string CurrentAppVersion = "1.0.0";
+        public const string CurrentAppVersion = "1.1.0";
         public const string DefaultRepoSlug = "schadowere/AgentMute";
         public const string DefaultManifestUrl = "";
         public const string RepoUrl = "https://github.com/schadowere/AgentMute";

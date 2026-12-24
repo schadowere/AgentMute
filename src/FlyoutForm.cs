@@ -22,21 +22,23 @@ namespace AgentMute
         [DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(IntPtr hwnd);
 
-        // Theme palette (Fluent Dark)
-        private static readonly Color BgRoot = Color.FromArgb(18, 21, 28);
-        private static readonly Color BgHeader = Color.FromArgb(22, 26, 35);
-        private static readonly Color BgCard = Color.FromArgb(26, 30, 41);
-        private static readonly Color BgCardHover = Color.FromArgb(32, 37, 50);
-        private static readonly Color BorderSubtle = Color.FromArgb(44, 51, 68);
-        private static readonly Color DividerColor = Color.FromArgb(38, 44, 58);
-        private static readonly Color TextPrimary = Color.FromArgb(241, 245, 249);
+        // Fintech Obsidian Bento Palette (Menu B)
+        private static readonly Color BgRoot = Color.FromArgb(7, 9, 13);
+        private static readonly Color BgHeader = Color.FromArgb(10, 12, 18);
+        private static readonly Color BgCard = Color.FromArgb(16, 19, 26);
+        private static readonly Color BgCardHover = Color.FromArgb(20, 24, 33);
+        private static readonly Color BgTile = Color.FromArgb(10, 12, 18);
+        private static readonly Color BorderSubtle = Color.FromArgb(28, 33, 46);
+        private static readonly Color BorderTile = Color.FromArgb(22, 27, 38);
+        private static readonly Color DividerColor = Color.FromArgb(24, 28, 39);
+        private static readonly Color TextPrimary = Color.FromArgb(248, 250, 252);
         private static readonly Color TextSecondary = Color.FromArgb(148, 163, 184);
         private static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
-        private static readonly Color RedMuted = Color.FromArgb(220, 38, 38);
-        private static readonly Color RedMutedHover = Color.FromArgb(239, 68, 68);
-        private static readonly Color GreenActive = Color.FromArgb(16, 185, 129);
+        private static readonly Color RedMuted = Color.FromArgb(244, 63, 94);
+        private static readonly Color RedMutedHover = Color.FromArgb(251, 113, 133);
+        private static readonly Color GreenActive = Color.FromArgb(16, 163, 127);
         private static readonly Color AmberWarn = Color.FromArgb(245, 158, 11);
-        private static readonly Color AccentIndigo = Color.FromArgb(99, 102, 241);
+        private static readonly Color AccentIndigo = Color.FromArgb(91, 141, 239);
 
         private readonly TrayApplicationContext _controller;
         private readonly ToolTip _toolTip;
@@ -83,6 +85,7 @@ namespace AgentMute
 
         private Font _fontTitle;
         private Font _fontAppName;
+        private Font _fontBigPct;
         private Font _fontBody;
         private Font _fontSmall;
         private Font _fontSmallBold;
@@ -208,7 +211,7 @@ namespace AgentMute
                 DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
                 int round = DWMWCP_ROUND;
                 int hr = DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-                int borderColorRef = 0x0044332C; // BGR for #2C3344
+                int borderColorRef = 0x002E211C; // BGR for #1C212E
                 int hrBorder = DwmSetWindowAttribute(Handle, DWMWA_BORDER_COLOR, ref borderColorRef, sizeof(int));
                 _win11RoundedBorder = (hr == 0 && hrBorder == 0);
             }
@@ -259,14 +262,15 @@ namespace AgentMute
         {
             DisposeFonts();
             // Use FontStyle.Regular on Segoe UI Semibold to avoid synthetic bold widening
-            _fontTitle = new Font("Segoe UI Semibold", 11.5f, FontStyle.Regular);
-            _fontAppName = new Font("Segoe UI Semibold", 10.2f, FontStyle.Regular);
-            _fontBody = new Font("Segoe UI", 8.8f, FontStyle.Regular);
-            _fontSmall = new Font("Segoe UI", 8.0f, FontStyle.Regular);
-            _fontSmallBold = new Font("Segoe UI Semibold", 8.0f, FontStyle.Regular);
-            _fontMicro = new Font("Segoe UI", 7.4f, FontStyle.Regular);
-            _fontBadge = new Font("Segoe UI", 12.2f, FontStyle.Bold);
-            _fontBadgeSmall = new Font("Segoe UI", 9.6f, FontStyle.Bold);
+            _fontTitle = new Font("Segoe UI Semibold", 10.8f, FontStyle.Regular);
+            _fontAppName = new Font("Segoe UI Semibold", 9.8f, FontStyle.Regular);
+            _fontBigPct = new Font("Segoe UI Semibold", 12.2f, FontStyle.Regular);
+            _fontBody = new Font("Segoe UI", 8.6f, FontStyle.Regular);
+            _fontSmall = new Font("Segoe UI", 7.9f, FontStyle.Regular);
+            _fontSmallBold = new Font("Segoe UI Semibold", 7.9f, FontStyle.Regular);
+            _fontMicro = new Font("Segoe UI", 7.1f, FontStyle.Regular);
+            _fontBadge = new Font("Segoe UI", 12.0f, FontStyle.Bold);
+            _fontBadgeSmall = new Font("Segoe UI", 9.5f, FontStyle.Bold);
         }
 
         private float S(float px) { return px * _scale; }
@@ -468,21 +472,23 @@ namespace AgentMute
 
         private int ComputeCardHeight(TrackedAppProfile app)
         {
-            if (app == null) return Si(110);
+            if (app == null) return Si(88);
             bool hasQuota = !string.IsNullOrEmpty(app.QuotaProvider) && !string.Equals(app.QuotaProvider, "none", StringComparison.OrdinalIgnoreCase);
-            if (!hasQuota) return Si(86);
+            if (!hasQuota) return Si(80);
 
             BurnRateMetrics bm;
             bool hasBurn = _burnMetrics.TryGetValue(app.Id, out bm) && bm != null && !string.IsNullOrEmpty(bm.SummaryText);
-            int extra = hasBurn ? Si(17) : 0;
+            bool hasUrl = !string.IsNullOrWhiteSpace(app.DashboardUrl);
+            int metaExtra = (hasBurn || hasUrl) ? Si(16) : 0;
 
             ProviderQuota q;
             _quotas.TryGetValue(app.Id, out q);
-            if (q != null && q.Primary != null && q.Secondary != null)
+            if (q != null && q.Primary != null)
             {
-                return Si(144) + extra;
+                // Side-by-side Bento tiles keep 1-window and 2-window cards sleek & compact!
+                return Si(134) + metaExtra;
             }
-            return Si(124) + extra;
+            return Si(118);
         }
 
         // ====================================================================
@@ -579,42 +585,68 @@ namespace AgentMute
 
             int mutedCount = 0;
             int totalCount = 0;
+            bool anyPlaying = false;
+            bool[] barMuted = new bool[3];
+            Color[] barColors = new Color[]
+            {
+                Color.FromArgb(224, 122, 95),
+                Color.FromArgb(91, 141, 239),
+                Color.FromArgb(16, 163, 127)
+            };
             if (_config != null && _config.Apps != null)
             {
                 totalCount = _config.Apps.Count;
-                foreach (var app in _config.Apps)
+                for (int i = 0; i < _config.Apps.Count; i++)
                 {
+                    var app = _config.Apps[i];
                     AppAudioState st;
-                    bool m = _audioStates.TryGetValue(app.Id, out st) ? st.IsMuted : app.DesiredMuted;
+                    bool hasSt = _audioStates.TryGetValue(app.Id, out st);
+                    bool m = hasSt ? st.IsMuted : app.DesiredMuted;
                     if (m) mutedCount++;
+                    if (hasSt && !m && st.PeakLevel > 0.015f) anyPlaying = true;
+                    if (i < 3)
+                    {
+                        barMuted[i] = m;
+                        barColors[i] = IconRenderer.ParseHexColor(app.AccentHex, barColors[i]);
+                    }
                 }
             }
             bool allMuted = totalCount > 0 && mutedCount >= totalCount;
 
-            // Left logo icon
-            float lx = S(14);
-            float ly = S(14);
-            using (var logoPath = IconRenderer.CreateRoundedRect(new RectangleF(lx, ly, S(28), S(28)), S(8)))
-            using (var logoBg = new LinearGradientBrush(new RectangleF(lx, ly, S(28), S(28)), AccentIndigo, Color.FromArgb(79, 70, 229), 45f))
-            {
-                g.FillPath(logoBg, logoPath);
-            }
-            DrawMiniSpeakerGlyph(g, lx + S(5.5f), ly + S(6.5f), S(17), allMuted, Color.White);
+            // Left Obsidian Equalizer brand mark (24x24)
+            float lx = S(13);
+            float ly = (headerH - S(24)) / 2f;
+            IconRenderer.DrawObsidianEqualizerBadge(g, new RectangleF(lx, ly, S(24), S(24)), barMuted, barColors, allMuted, anyPlaying);
 
-            // Title + muted summary
-            float tx = lx + S(36);
+            // Clean title + compact fintech muted counter pill
+            float tx = lx + S(31);
             using (var bTitle = new SolidBrush(TextPrimary))
-            using (var bSub = new SolidBrush(allMuted ? Color.FromArgb(248, 113, 113) : (mutedCount > 0 ? AmberWarn : GreenActive)))
+            using (var sfMid = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
             {
-                g.DrawString("AgentMute", _fontTitle, bTitle, tx, S(9));
+                float titleW = g.MeasureString("AgentMute", _fontTitle).Width + S(2);
+                g.DrawString("AgentMute", _fontTitle, bTitle, new RectangleF(tx, 0, titleW, headerH), sfMid);
+
                 string statusText = allMuted
-                    ? L.T("All muted", "Alle stumm")
-                    : (mutedCount > 0 ? L.F("{0}/{1} muted", "{0}/{1} stumm", mutedCount, totalCount) : L.T("All active", "Alle aktiv"));
-                g.DrawString(statusText, _fontMicro, bSub, tx, S(31));
+                    ? L.T("all muted", "alle stumm")
+                    : (mutedCount > 0 ? L.F("{0}/{1} muted", "{0}/{1} stumm", mutedCount, totalCount) : L.T("active", "aktiv"));
+                float pillTxtW = g.MeasureString(statusText, _fontMicro).Width + S(12);
+                var statRect = new RectangleF(tx + titleW + S(4), (headerH - S(17)) / 2f, pillTxtW, S(17));
+                Color statBg = allMuted ? Color.FromArgb(48, 244, 63, 94) : Color.FromArgb(20, 24, 34);
+                Color statFg = allMuted ? RedMutedHover : (mutedCount > 0 ? TextSecondary : GreenActive);
+                using (var sp = IconRenderer.CreateRoundedRect(statRect, S(8.5f)))
+                using (var sBg = new SolidBrush(statBg))
+                using (var sPen = new Pen(allMuted ? Color.FromArgb(95, 244, 63, 94) : BorderSubtle, 1f))
+                using (var sFg = new SolidBrush(statFg))
+                using (var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                {
+                    g.FillPath(sBg, sp);
+                    g.DrawPath(sPen, sp);
+                    g.DrawString(statusText, _fontMicro, sFg, statRect, sfC);
+                }
             }
 
             // Right action buttons (right to left)
-            float btnSize = S(28);
+            float btnSize = S(27);
             float btnY = (headerH - btnSize) / 2f;
             float rx = Width - S(12);
 
@@ -626,7 +658,7 @@ namespace AgentMute
                 DrawGearGlyph(gg, r, fg);
             });
 
-            // Pin Flyout Open button (distinct Keep-Open Pin glyph)
+            // Pin Flyout Open button
             rx -= btnSize + S(5);
             var pinRect = new RectangleF(rx, btnY, btnSize, btnSize);
             DrawIconButton(g, "hdr_pin", pinRect,
@@ -636,7 +668,7 @@ namespace AgentMute
                 DrawPinGlyph(gg, r, fg, _pinnedOpen);
             });
 
-            // Refresh Quota button (animated spinning arrow while refreshing)
+            // Refresh Quota button
             rx -= btnSize + S(5);
             var refreshRect = new RectangleF(rx, btnY, btnSize, btnSize);
             DrawIconButton(g, "hdr_refresh", refreshRect,
@@ -646,25 +678,23 @@ namespace AgentMute
                 DrawRefreshGlyph(gg, r, _isRefreshingQuota ? AccentIndigo : fg, _isRefreshingQuota ? _spinnerAngle : 0f);
             });
 
-            // Mute All / Unmute All Pill
-            float pillW = S(86);
-            rx -= pillW + S(7);
+            // High-contrast Fintech Primary Pill: Pure-white "Silence All" / Emerald "Unmute All"
+            float pillW = S(84);
+            rx -= pillW + S(6);
             var muteAllRect = new RectangleF(rx, btnY, pillW, btnSize);
             bool hoverMuteAll = (_hoveredHitId == "hdr_muteall");
-            Color pillBg = allMuted ? (hoverMuteAll ? Color.FromArgb(24, 145, 104) : Color.FromArgb(16, 122, 87))
-                                    : (hoverMuteAll ? RedMutedHover : Color.FromArgb(46, 30, 36));
-            Color pillBorder = allMuted ? GreenActive : Color.FromArgb(153, 45, 55);
-            Color pillText = allMuted ? Color.White : Color.FromArgb(252, 165, 165);
+            Color pillBg = allMuted
+                ? (hoverMuteAll ? Color.FromArgb(20, 184, 144) : GreenActive)
+                : (hoverMuteAll ? Color.FromArgb(226, 232, 240) : Color.FromArgb(248, 250, 252));
+            Color pillText = allMuted ? Color.White : Color.FromArgb(9, 11, 16);
 
-            using (var path = IconRenderer.CreateRoundedRect(muteAllRect, S(7)))
+            using (var path = IconRenderer.CreateRoundedRect(muteAllRect, S(7.5f)))
             using (var bg = new SolidBrush(pillBg))
-            using (var pen = new Pen(pillBorder, Math.Max(1f, S(1f))))
             using (var tb = new SolidBrush(pillText))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
             {
                 g.FillPath(bg, path);
-                g.DrawPath(pen, path);
-                g.DrawString(allMuted ? L.T("Unmute all", "Alle an") : L.T("Mute all", "Alle stumm"), _fontSmallBold, tb, muteAllRect, sf);
+                g.DrawString(allMuted ? L.T("Unmute All", "Alle an") : L.T("Silence All", "Alle stumm"), _fontSmallBold, tb, muteAllRect, sf);
             }
             AddHit("hdr_muteall", "muteall", "", muteAllRect,
                 allMuted ? L.T("Unmute all tracked apps", "Alle getrackten Apps entmuten") : L.T("Mute all tracked apps", "Alle getrackten Apps stummschalten"), false);
@@ -753,7 +783,11 @@ namespace AgentMute
             Color accent = IconRenderer.ParseHexColor(app.AccentHex, AccentIndigo);
 
             bool cardHovered = IsCardHovered(app.Id);
-            Color cardBorder = isWaiting ? AmberWarn : (isPlaying ? Color.FromArgb(145, GreenActive.R, GreenActive.G, GreenActive.B) : BorderSubtle);
+            Color cardBorder = isWaiting
+                ? Color.FromArgb(160, AmberWarn.R, AmberWarn.G, AmberWarn.B)
+                : (isPlaying ? Color.FromArgb(130, GreenActive.R, GreenActive.G, GreenActive.B) : BorderSubtle);
+
+            // Clean Obsidian Bento Card (NO thick vertical left bar!)
             using (var path = IconRenderer.CreateRoundedRect(card, S(11)))
             using (var bg = new SolidBrush(cardHovered ? BgCardHover : BgCard))
             using (var border = new Pen(cardBorder, Math.Max(1f, S(1f))))
@@ -762,71 +796,81 @@ namespace AgentMute
                 g.DrawPath(border, path);
             }
 
-            // Left subtle colored accent strip
-            using (var stripPath = IconRenderer.CreateRoundedRect(new RectangleF(card.X + S(1.5f), card.Y + S(10), S(3.2f), card.Height - S(20)), S(1.6f)))
-            using (var stripBrush = new SolidBrush(isMuted ? Color.FromArgb(95, accent.R, accent.G, accent.B) : accent))
-            {
-                g.FillPath(stripBrush, stripPath);
-            }
-
-            float innerX = card.X + S(13);
+            float innerX = card.X + S(12);
             float innerRight = card.Right - S(12);
-            float topY = card.Y + S(11);
+            float topY = card.Y + S(10);
 
-            // App Avatar Badge (34x34)
-            var avatarRect = new RectangleF(innerX, topY, S(34), S(34));
-            if (isPlaying)
+            // Row 1: Real App Icon (inside subtle 26x26 glass tile) + Name + Live Dot + Source Pill | Right: Tray Toggle + Fintech Switch
+            var avatarBox = new RectangleF(innerX, topY, S(26), S(26));
+            using (var avPath = IconRenderer.CreateRoundedRect(avatarBox, S(7)))
+            using (var avBg = new SolidBrush(Color.FromArgb(20, 24, 34)))
+            using (var avPen = new Pen(isPlaying ? Color.FromArgb(145, GreenActive) : BorderTile, 1f))
             {
-                using (var glowPen = new Pen(Color.FromArgb(135, 52, 211, 153), S(2.5f)))
-                using (var glowPath = IconRenderer.CreateRoundedRect(RectangleF.Inflate(avatarRect, S(2), S(2)), S(10)))
-                {
-                    g.DrawPath(glowPen, glowPath);
-                }
+                g.FillPath(avBg, avPath);
+                g.DrawPath(avPen, avPath);
             }
-            BrandIcons.DrawAppAvatar(g, app, avatarRect, accent, isMuted, S(9));
+            var glyphRect = new RectangleF(avatarBox.X + S(4), avatarBox.Y + S(4), S(18), S(18));
+            if (!BrandIcons.DrawBrandGlyph(g, app, glyphRect, accent, false))
+            {
+                BrandIcons.DrawAppAvatar(g, app, avatarBox, accent, isMuted, S(7));
+            }
 
-            // Right controls on Top Row: Big Mute Pill + Separate Tray Icon Toggle (distinct tray-dock icon!)
-            float muteW = S(94);
-            float muteH = S(30);
-            var muteRect = new RectangleF(innerRight - muteW, topY + S(2), muteW, muteH);
+            // Right controls on Top Row: Fintech Toggle Switch (On/Muted) + Compact Tray Pin icon
+            float swW = S(34);
+            float swH = S(18.5f);
+            float swX = innerRight - swW;
+            float swY = topY + (S(26) - swH) / 2f;
+            var swRect = new RectangleF(swX, swY, swW, swH);
+
+            string muteLabel = isMuted ? L.T("Muted", "Stumm") : L.T("On", "An");
+            float lblW = g.MeasureString(muteLabel, _fontMicro).Width + S(6);
+            var muteHitRect = new RectangleF(swX - lblW, topY + S(1), lblW + swW, S(24));
             string muteHitId = "mute:" + app.Id;
             bool muteHover = (_hoveredHitId == muteHitId);
 
-            Color mBg = isMuted ? (muteHover ? RedMutedHover : RedMuted)
-                                : (muteHover ? Color.FromArgb(22, 66, 56) : Color.FromArgb(17, 47, 40));
-            Color mBorder = isMuted ? RedMutedHover : Color.FromArgb(40, 160, 120);
-            Color mFg = isMuted ? Color.White : Color.FromArgb(110, 231, 183);
-
-            using (var mPath = IconRenderer.CreateRoundedRect(muteRect, S(8)))
-            using (var bg = new SolidBrush(mBg))
-            using (var pen = new Pen(mBorder, Math.Max(1f, S(1f))))
-            using (var tb = new SolidBrush(mFg))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            // Label beside switch
+            using (var lb = new SolidBrush(isMuted ? RedMutedHover : TextSecondary))
+            using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
             {
-                g.FillPath(bg, mPath);
-                g.DrawPath(pen, mPath);
-                DrawMiniSpeakerGlyph(g, muteRect.X + S(8), muteRect.Y + S(7.5f), S(15), isMuted, mFg);
-                g.DrawString(isMuted ? L.MutedUpper : L.SoundOnUpper, _fontSmallBold, tb, new RectangleF(muteRect.X + S(27), muteRect.Y, muteRect.Width - S(29), muteRect.Height), sf);
+                g.DrawString(muteLabel, _fontMicro, lb, new RectangleF(swX - lblW - S(2), topY, lblW, S(26)), sfR);
             }
-            AddHit(muteHitId, "mute", app.Id, muteRect, isMuted ? L.F("Unmute {0}", "{0} entmuten", app.DisplayName) : L.F("Mute {0}", "{0} stummschalten", app.DisplayName), true);
 
-            // Per-App Separate Tray Icon Toggle (distinct tray-bar glyph so it's never confused with Flyout Pin!)
-            float pinBtnSize = S(28);
-            var trayPinRect = new RectangleF(muteRect.X - pinBtnSize - S(6), topY + S(3), pinBtnSize, pinBtnSize);
+            // Sleek Fintech Switch (Emerald when Sound ON, Slate when Muted)
+            Color swTrack = isMuted
+                ? (muteHover ? Color.FromArgb(46, 53, 70) : Color.FromArgb(35, 40, 54))
+                : (muteHover ? Color.FromArgb(22, 185, 144) : GreenActive);
+            Color swBorder = isMuted ? Color.FromArgb(56, 64, 84) : swTrack;
+            Color swKnob = isMuted ? Color.FromArgb(148, 163, 184) : Color.White;
+            using (var swPath = IconRenderer.CreateRoundedRect(swRect, swH / 2f))
+            using (var swBr = new SolidBrush(swTrack))
+            using (var swPen = new Pen(swBorder, 1f))
+            using (var knobBr = new SolidBrush(swKnob))
+            {
+                g.FillPath(swBr, swPath);
+                g.DrawPath(swPen, swPath);
+                float pad = S(2.6f);
+                float dia = swH - pad * 2f;
+                float kx = isMuted ? (swRect.X + pad) : (swRect.Right - pad - dia);
+                g.FillEllipse(knobBr, kx, swRect.Y + pad, dia, dia);
+            }
+            AddHit(muteHitId, "mute", app.Id, muteHitRect, isMuted ? L.F("Unmute {0}", "{0} entmuten", app.DisplayName) : L.F("Mute {0}", "{0} stummschalten", app.DisplayName), true);
+
+            // Compact Separate Tray Icon Toggle left of Mute label
+            float pinBtnSize = S(22);
+            var trayPinRect = new RectangleF(muteHitRect.X - pinBtnSize - S(6), topY + S(2), pinBtnSize, pinBtnSize);
             string pinHitId = "traypin:" + app.Id;
             bool pinHover = (_hoveredHitId == pinHitId);
             Color pBg = app.ShowOwnTrayIcon
-                ? Color.FromArgb(pinHover ? 105 : 70, accent.R, accent.G, accent.B)
-                : (pinHover ? Color.FromArgb(50, 60, 80) : Color.FromArgb(34, 39, 52));
-            Color pBorder = app.ShowOwnTrayIcon ? accent : BorderSubtle;
-            Color pFg = app.ShowOwnTrayIcon ? Color.White : TextSecondary;
-
-            using (var pPath = IconRenderer.CreateRoundedRect(trayPinRect, S(7)))
-            using (var bg = new SolidBrush(pBg))
-            using (var pen = new Pen(pBorder, Math.Max(1f, S(1f))))
+                ? Color.FromArgb(pinHover ? 85 : 55, accent.R, accent.G, accent.B)
+                : (pinHover ? Color.FromArgb(32, 38, 52) : Color.FromArgb(18, 22, 31));
+            Color pBorder = app.ShowOwnTrayIcon ? Color.FromArgb(170, accent.R, accent.G, accent.B) : BorderTile;
+            Color pFg = app.ShowOwnTrayIcon ? Color.White : TextMuted;
+            using (var pPath = IconRenderer.CreateRoundedRect(trayPinRect, S(6)))
+            using (var pbg = new SolidBrush(pBg))
+            using (var ppen = new Pen(pBorder, 1f))
             {
-                g.FillPath(bg, pPath);
-                g.DrawPath(pen, pPath);
+                g.FillPath(pbg, pPath);
+                g.DrawPath(ppen, pPath);
                 DrawTrayBadgeGlyph(g, trayPinRect, pFg, app.ShowOwnTrayIcon);
             }
             AddHit(pinHitId, "traypin", app.Id, trayPinRect,
@@ -834,86 +878,86 @@ namespace AgentMute
                     ? L.F("Hide separate system tray icon for {0}", "Eigenes Taskleisten-Icon für {0} ausblenden", app.DisplayName)
                     : L.F("Show separate 1-click tray icon for {0}", "Eigenes 1-Klick Sound-Icon für {0} in Taskleiste anzeigen", app.DisplayName), true);
 
-            // App Title & Live Status (strictly bounded left of trayPinRect with ellipsis!)
-            float nameX = avatarRect.Right + S(10);
-            float maxTextW = Math.Max(S(24), trayPinRect.X - S(8) - nameX);
+            // App Name + Live Activity Dot + Source Pill (bounded strictly left of trayPinRect!)
+            float nameX = avatarBox.Right + S(9);
+            float rightLimit = trayPinRect.X - S(6);
+            float availNameW = Math.Max(S(24), rightLimit - nameX);
 
             using (var bName = new SolidBrush(TextPrimary))
-            using (var sfEllipsis = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+            using (var sfMid = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
             {
-                g.DrawString(app.DisplayName, _fontAppName, bName, new RectangleF(nameX, topY - S(1), maxTextW, S(20)), sfEllipsis);
+                float measuredNameW = Math.Min(availNameW, g.MeasureString(app.DisplayName, _fontAppName).Width + S(2));
+                g.DrawString(app.DisplayName, _fontAppName, bName, new RectangleF(nameX, topY, measuredNameW, S(26)), sfMid);
+
+                float cursorX = nameX + measuredNameW + S(4);
+                if ((isWorking || isWaiting || isPlaying) && cursorX + S(8) < rightLimit)
+                {
+                    Color dotCol = isWaiting ? AmberWarn : GreenActive;
+                    using (var dotBr = new SolidBrush(dotCol))
+                    {
+                        g.FillEllipse(dotBr, cursorX, topY + S(10), S(6), S(6));
+                    }
+                    cursorX += S(10);
+                }
+
+                string srcTag = (quota != null && !string.IsNullOrEmpty(quota.SourceTag)) ? quota.SourceTag : "";
+                if (!string.IsNullOrEmpty(srcTag) && cursorX + S(28) < rightLimit)
+                {
+                    float tagW = Math.Min(rightLimit - cursorX, MeasurePillWidth(g, srcTag));
+                    bool warnTag = quota.Status == QuotaStatus.RateLimited || quota.Status == QuotaStatus.Error;
+                    DrawMiniPill(g, srcTag, cursorX, topY + S(6), tagW,
+                        warnTag ? Color.FromArgb(52, 244, 63, 94) : Color.FromArgb(22, 26, 36),
+                        warnTag ? RedMutedHover : TextMuted);
+                }
             }
 
-            // Clicking avatar or title jumps straight to that app's window!
-            AddHit("focus:" + app.Id, "focus", app.Id, new RectangleF(innerX, topY, (trayPinRect.X - S(6)) - innerX, S(34)),
-                L.F("Click: Focus {0} window", "Klick: Direkt ins {0}-Fenster springen", app.DisplayName), true);
+            // Clicking avatar or title jumps straight to the app window
+            AddHit("focus:" + app.Id, "focus", app.Id, new RectangleF(innerX, topY, Math.Max(S(20), rightLimit - innerX), S(26)),
+                L.F("Focus {0} window", "Direkt ins {0}-Fenster springen", app.DisplayName), true);
 
-            Color dotColor;
-            string statusLine;
-            if (isWaiting)
+            // Row 2: Bento Quota Metric Tiles (side-by-side 5H / 7D in AI brand color!)
+            bool showQuota = !string.IsNullOrEmpty(app.QuotaProvider) && !string.Equals(app.QuotaProvider, "none", StringComparison.OrdinalIgnoreCase);
+            float sliderY;
+            if (showQuota)
             {
-                dotColor = AmberWarn;
-                statusLine = L.DoneWaiting;
-            }
-            else if (isWorking)
-            {
-                dotColor = GreenActive;
-                statusLine = isPlaying ? L.T("Working · Playing audio", "Arbeitet · Spielt Audio") : L.Working;
-            }
-            else if (isPlaying)
-            {
-                dotColor = GreenActive;
-                statusLine = L.T("Playing audio", "Spielt Audio");
-            }
-            else if (st.HasAudioSession)
-            {
-                dotColor = isMuted ? RedMuted : Color.FromArgb(96, 165, 250);
-                statusLine = isMuted ? L.T("Audio session muted", "Audio-Session stumm") : L.T("Audio session active", "Audio-Session aktiv");
-            }
-            else if (st.IsProcessRunning)
-            {
-                dotColor = isMuted ? AmberWarn : Color.FromArgb(148, 163, 184);
-                statusLine = isMuted ? L.T("Running · Auto-Mute armed", "Läuft · Auto-Stumm aktiv") : L.T("Running (no audio)", "Läuft (kein Audio)");
+                float qTop = topY + S(34);
+                float qBottom = DrawBentoQuotaSection(g, app, quota, burn, accent, new RectangleF(innerX, qTop, innerRight - innerX, card.Bottom - qTop - S(26)));
+                sliderY = qBottom + S(6);
             }
             else
             {
-                dotColor = st.StickyArmed ? Color.FromArgb(180, 120, 70) : TextMuted;
-                statusLine = st.StickyArmed ? L.T("Auto-Mute armed", "Auto-Stumm vorgemerkt") : L.Offline;
+                sliderY = topY + S(38);
             }
 
-            using (var dotBrush = new SolidBrush(dotColor))
-            using (var stBrush = new SolidBrush(TextSecondary))
-            using (var sfEllipsis = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
-            {
-                g.FillEllipse(dotBrush, nameX, topY + S(21.5f), S(6.5f), S(6.5f));
-                g.DrawString(statusLine, _fontMicro, stBrush, new RectangleF(nameX + S(10), topY + S(18), Math.Max(S(20), maxTextW - S(10)), S(16)), sfEllipsis);
-            }
+            // Row 3: Slim Fintech Volume Line at bottom of card (AI brand color!)
+            float pctLabelW = S(34);
+            float spkSize = S(12);
+            var spkHitRect = new RectangleF(innerX - S(2), sliderY - S(4), spkSize + S(4), S(18));
+            DrawMiniSpeakerGlyph(g, innerX, sliderY - S(1), spkSize, isMuted, isMuted ? RedMuted : TextMuted);
+            AddHit("mute_spk:" + app.Id, "mute", app.Id, spkHitRect, isMuted ? L.F("Unmute {0}", "{0} entmuten", app.DisplayName) : L.F("Mute {0}", "{0} stummschalten", app.DisplayName), true);
 
-            // Middle Row: Volume Slider + Live Audio Peak Meter
-            float sliderY = topY + S(44);
-            float pctLabelW = S(38);
-            float sliderX = innerX;
+            float sliderX = innerX + spkSize + S(8);
             float sliderW = Math.Max(S(40), (innerRight - pctLabelW - S(6)) - sliderX);
-            var sliderHitRect = new RectangleF(sliderX, sliderY - S(7), sliderW, S(20));
+            var sliderHitRect = new RectangleF(sliderX, sliderY - S(6), sliderW, S(18));
 
             bool isDraggingThis = (_draggingVolumeAppId == app.Id);
             float displayVol = isDraggingThis ? _draggingVolumeValue : st.Volume;
             bool sliderDimmed = !st.HasAudioSession;
 
-            float trackH = S(5.5f);
-            float trackY = sliderY;
+            float trackH = S(3.5f);
+            float trackY = sliderY + S(3.5f);
             using (var trackPath = IconRenderer.CreateRoundedRect(new RectangleF(sliderX, trackY, sliderW, trackH), trackH / 2f))
-            using (var trackBrush = new SolidBrush(Color.FromArgb(42, 48, 64)))
+            using (var trackBrush = new SolidBrush(Color.FromArgb(28, 33, 45)))
             {
                 g.FillPath(trackBrush, trackPath);
             }
 
             float fillW = Math.Max(0, sliderW * displayVol);
-            if (fillW > S(2))
+            if (fillW > S(1.5f))
             {
                 Color fillCol = isMuted
-                    ? Color.FromArgb(100, 116, 139)
-                    : (sliderDimmed ? Color.FromArgb(115, accent.R, accent.G, accent.B) : accent);
+                    ? Color.FromArgb(71, 85, 105)
+                    : (sliderDimmed ? Color.FromArgb(125, accent.R, accent.G, accent.B) : accent);
                 using (var fillPath = IconRenderer.CreateRoundedRect(new RectangleF(sliderX, trackY, fillW, trackH), trackH / 2f))
                 using (var fillBrush = new SolidBrush(fillCol))
                 {
@@ -921,227 +965,221 @@ namespace AgentMute
                 }
             }
 
-            // Live Audio Peak Meter overlay inside slider track (bright mint-white cap pops cleanly even on green Codex!)
             if (!isMuted && st.PeakLevel > 0.01f)
             {
                 float peakW = Math.Min(fillW, sliderW * st.PeakLevel * displayVol);
                 if (peakW > S(2))
                 {
                     using (var peakPath = IconRenderer.CreateRoundedRect(new RectangleF(sliderX, trackY, peakW, trackH), trackH / 2f))
-                    using (var peakBrush = new SolidBrush(Color.FromArgb(175, 167, 243, 208)))
+                    using (var peakBrush = new SolidBrush(Color.FromArgb(165, 255, 255, 255)))
                     {
                         g.FillPath(peakBrush, peakPath);
-                    }
-                    // Leading crisp white peak pip
-                    float pipX = sliderX + Math.Max(S(2), peakW - S(2.5f));
-                    using (var pipBrush = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
-                    {
-                        g.FillRectangle(pipBrush, pipX, trackY, S(2.2f), trackH);
                     }
                 }
             }
 
-            // Slider Thumb
             string sliderHitId = "vol:" + app.Id;
             bool sliderHover = (_hoveredHitId == sliderHitId || isDraggingThis);
-            float thumbSize = sliderHover ? S(14) : S(11.5f);
+            float thumbSize = sliderHover ? S(12.5f) : S(10.5f);
             float thumbX = sliderX + fillW - thumbSize / 2f;
             float thumbY = trackY + trackH / 2f - thumbSize / 2f;
-            using (var tBrush = new SolidBrush((isMuted || sliderDimmed) ? Color.FromArgb(160, 175, 195) : Color.White))
-            using (var tPen = new Pen((isMuted || sliderDimmed) ? BorderSubtle : accent, S(1.6f)))
+            using (var tBrush = new SolidBrush((isMuted || sliderDimmed) ? Color.FromArgb(148, 163, 184) : Color.FromArgb(248, 250, 252)))
+            using (var tPen = new Pen(Color.FromArgb(190, 9, 11, 16), S(1.3f)))
             {
                 g.FillEllipse(tBrush, thumbX, thumbY, thumbSize, thumbSize);
                 g.DrawEllipse(tPen, thumbX, thumbY, thumbSize, thumbSize);
             }
-            AddHit(sliderHitId, st.HasAudioSession ? "vol" : "qinfo", app.Id, sliderHitRect,
-                st.HasAudioSession ? L.T("Drag or scroll to adjust volume", "Lautstärke ziehen oder Mausrad nutzen") : L.T("App has no active audio session right now", "App hat aktuell keine aktive Audio-Session"), true);
+            AddHit(sliderHitId, st.HasAudioSession ? "vol" : "qinfo", app.Id, sliderHitRect, "", true);
 
-            // Volume percentage text
             using (var volBrush = new SolidBrush((isMuted || sliderDimmed) ? TextMuted : TextSecondary))
             using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
             {
-                g.DrawString(string.Format("{0:0}%", displayVol * 100f), _fontSmall, volBrush,
-                    new RectangleF(innerRight - pctLabelW, sliderY - S(6), pctLabelW, S(18)), sf);
-            }
-
-            // Bottom Row: Quota Section
-            bool showQuota = !string.IsNullOrEmpty(app.QuotaProvider) && !string.Equals(app.QuotaProvider, "none", StringComparison.OrdinalIgnoreCase);
-            if (showQuota)
-            {
-                float qTop = sliderY + S(18);
-                using (var divPen = new Pen(DividerColor, 1f))
-                {
-                    g.DrawLine(divPen, innerX, qTop, innerRight, qTop);
-                }
-                DrawQuotaBlock(g, app, quota, burn, new RectangleF(innerX, qTop + S(7), innerRight - innerX, card.Bottom - qTop - S(12)));
+                g.DrawString(string.Format("{0:0}%", displayVol * 100f), _fontMicro, volBrush,
+                    new RectangleF(innerRight - pctLabelW, sliderY - S(4), pctLabelW, S(18)), sf);
             }
         }
 
-        private void DrawQuotaBlock(Graphics g, TrackedAppProfile app, ProviderQuota quota, BurnRateMetrics burn, RectangleF area)
+        private float DrawBentoQuotaSection(Graphics g, TrackedAppProfile app, ProviderQuota quota, BurnRateMetrics burn, Color brandColor, RectangleF area)
         {
-            // Dashboard jump link button on right
-            float linkW = S(22);
-            var linkRect = new RectangleF(area.Right - linkW, area.Y, linkW, S(18));
-            bool hasUrl = !string.IsNullOrWhiteSpace(app.DashboardUrl);
-            if (hasUrl)
-            {
-                string linkId = "url:" + app.Id;
-                bool lHover = (_hoveredHitId == linkId);
-                using (var lp = IconRenderer.CreateRoundedRect(linkRect, S(4)))
-                using (var lbg = new SolidBrush(lHover ? Color.FromArgb(55, 65, 85) : Color.FromArgb(34, 40, 54)))
-                using (var lfg = new SolidBrush(lHover ? TextPrimary : TextSecondary))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                {
-                    g.FillPath(lbg, lp);
-                    g.DrawString("↗", _fontSmallBold, lfg, linkRect, sf);
-                }
-                AddHit(linkId, "url", app.Id, linkRect, L.T("Open usage dashboard in browser (", "Usage-Dashboard im Browser öffnen (") + app.DashboardUrl + ")", true);
-            }
-
-            float contentRight = hasUrl ? (linkRect.X - S(6)) : area.Right;
-            float contentW = Math.Max(S(40), contentRight - area.X);
-
             if (quota == null || quota.Status == QuotaStatus.Loading)
             {
-                using (var b = new SolidBrush(TextMuted))
+                var tile = new RectangleF(area.X, area.Y, area.Width, S(44));
+                using (var tp = IconRenderer.CreateRoundedRect(tile, S(8)))
+                using (var tbg = new SolidBrush(BgTile))
+                using (var tpen = new Pen(BorderTile, 1f))
+                using (var tb = new SolidBrush(TextMuted))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center })
                 {
-                    g.DrawString(L.T("Loading quota...", "Lade Quota..."), _fontSmall, b, area.X, area.Y + S(2));
+                    g.FillPath(tbg, tp);
+                    g.DrawPath(tpen, tp);
+                    g.DrawString(L.T("Loading quota...", "Lade Quota..."), _fontSmall, tb, new RectangleF(tile.X + S(10), tile.Y, tile.Width - S(20), tile.Height), sf);
                 }
-                return;
+                return tile.Bottom;
             }
-
-            string detailTip = BuildQuotaTooltip(app.DisplayName, quota);
 
             if (quota.Primary != null)
             {
-                DrawQuotaBarRow(g, quota.Primary, area.X, area.Y, contentW, quota.SourceTag, true);
-                float nextY = area.Y + S(25);
+                float tileH = S(56);
                 if (quota.Secondary != null)
                 {
-                    DrawQuotaBarRow(g, quota.Secondary, area.X, nextY, contentW, null, false);
-                    nextY += S(23);
+                    float gap = S(8);
+                    float halfW = (area.Width - gap) / 2f;
+                    DrawBentoQuotaTile(g, new RectangleF(area.X, area.Y, halfW, tileH), quota.Primary, brandColor, 255);
+                    DrawBentoQuotaTile(g, new RectangleF(area.X + halfW + gap, area.Y, halfW, tileH), quota.Secondary, brandColor, 195);
                 }
-                else if (!string.IsNullOrEmpty(quota.Footnote))
+                else
                 {
-                    using (var fb = new SolidBrush(TextMuted))
-                    using (var sf = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
-                    {
-                        g.DrawString(quota.Footnote, _fontMicro, fb, new RectangleF(area.X, nextY, area.Width, S(16)), sf);
-                    }
-                    nextY += S(17);
+                    DrawBentoQuotaTile(g, new RectangleF(area.X, area.Y, area.Width, tileH), quota.Primary, brandColor, 255);
                 }
-                if (burn != null && !string.IsNullOrEmpty(burn.SummaryText))
+
+                float curY = area.Y + tileH;
+                bool hasBurn = burn != null && !string.IsNullOrEmpty(burn.SummaryText);
+                bool hasUrl = !string.IsNullOrWhiteSpace(app.DashboardUrl);
+                if (hasBurn || hasUrl)
                 {
-                    using (var bb = new SolidBrush(burn.WillHitLimitBeforeReset ? AmberWarn : TextMuted))
-                    using (var sf = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+                    float metaY = curY + S(3);
+                    float metaRight = area.Right;
+                    if (hasUrl)
                     {
-                        g.DrawString(burn.SummaryText, _fontMicro, bb, new RectangleF(area.X, nextY, area.Width, S(15)), sf);
+                        string linkTxt = L.T("Usage ↗", "Usage ↗");
+                        float lw = g.MeasureString(linkTxt, _fontMicro).Width + S(8);
+                        var linkRect = new RectangleF(area.Right - lw, metaY, lw, S(14));
+                        string linkId = "url:" + app.Id;
+                        bool lHover = (_hoveredHitId == linkId);
+                        using (var lfg = new SolidBrush(lHover ? TextPrimary : TextMuted))
+                        using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                        {
+                            g.DrawString(linkTxt, _fontMicro, lfg, linkRect, sf);
+                        }
+                        AddHit(linkId, "url", app.Id, linkRect, L.T("Open usage dashboard", "Usage-Dashboard öffnen"), true);
+                        metaRight = linkRect.X - S(6);
                     }
+
+                    string leftMeta = hasBurn ? burn.SummaryText : (quota.Footnote ?? "");
+                    if (!string.IsNullOrEmpty(leftMeta))
+                    {
+                        Color metaCol = (hasBurn && burn.WillHitLimitBeforeReset) ? AmberWarn : TextMuted;
+                        using (var mb = new SolidBrush(metaCol))
+                        using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+                        {
+                            g.DrawString(leftMeta, _fontMicro, mb, new RectangleF(area.X + S(2), metaY, Math.Max(S(24), metaRight - area.X - S(2)), S(14)), sf);
+                        }
+                    }
+                    curY = metaY + S(15);
                 }
-                AddHit("qinfo:" + app.Id, "qinfo", app.Id, new RectangleF(area.X, area.Y, contentW, area.Height), detailTip, true);
+                return curY;
             }
             else
             {
-                // Bounded local text summary / error / not-configured block (zero overflow!)
-                string tag = quota.SourceTag ?? "";
-                float tagW = 0;
-                if (!string.IsNullOrEmpty(tag))
+                // Clean single dark fallback tile (offline / rate-limited / local summary)
+                float tileH = S(46);
+                var tile = new RectangleF(area.X, area.Y, area.Width, tileH);
+                using (var tp = IconRenderer.CreateRoundedRect(tile, S(8)))
+                using (var tbg = new SolidBrush(BgTile))
+                using (var tpen = new Pen(BorderTile, 1f))
                 {
-                    tagW = Math.Min(S(90), MeasurePillWidth(g, tag));
-                    bool warnTag = quota.Status == QuotaStatus.RateLimited || quota.Status == QuotaStatus.Error;
-                    DrawMiniPill(g, tag, area.X, area.Y + S(1), tagW,
-                        warnTag ? Color.FromArgb(62, 34, 34) : Color.FromArgb(38, 46, 62),
-                        warnTag ? Color.FromArgb(252, 165, 165) : TextSecondary);
+                    g.FillPath(tbg, tp);
+                    g.DrawPath(tpen, tp);
                 }
 
-                float headX = area.X + (tagW > 0 ? tagW + S(6) : 0);
-                float headW = Math.Max(S(24), contentRight - headX);
+                float rightLimit = tile.Right - S(8);
+                if (!string.IsNullOrWhiteSpace(app.DashboardUrl))
+                {
+                    var linkRect = new RectangleF(tile.Right - S(24), tile.Y + S(6), S(18), S(18));
+                    string linkId = "url:" + app.Id;
+                    bool lHover = (_hoveredHitId == linkId);
+                    using (var lfg = new SolidBrush(lHover ? TextPrimary : TextSecondary))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    {
+                        g.DrawString("↗", _fontSmallBold, lfg, linkRect, sf);
+                    }
+                    AddHit(linkId, "url", app.Id, linkRect, L.T("Open usage dashboard", "Usage-Dashboard öffnen"), true);
+                    rightLimit = linkRect.X - S(4);
+                }
 
                 using (var hb = new SolidBrush(TextSecondary))
                 using (var fb = new SolidBrush(TextMuted))
                 using (var sf = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
                 {
-                    string headline = quota.Headline ?? "Keine Daten";
-                    g.DrawString(headline, _fontSmallBold, hb, new RectangleF(headX, area.Y + S(1), headW, S(17)), sf);
+                    string headline = quota.Headline ?? L.T("No data", "Keine Daten");
+                    g.DrawString(headline, _fontSmallBold, hb, new RectangleF(tile.X + S(10), tile.Y + S(7), Math.Max(S(24), rightLimit - tile.X - S(10)), S(16)), sf);
                     if (!string.IsNullOrEmpty(quota.Footnote))
                     {
-                        g.DrawString(quota.Footnote, _fontMicro, fb, new RectangleF(area.X, area.Y + S(20), area.Width, S(16)), sf);
+                        g.DrawString(quota.Footnote, _fontMicro, fb, new RectangleF(tile.X + S(10), tile.Y + S(25), tile.Width - S(20), S(15)), sf);
                     }
                 }
-                AddHit("qinfo:" + app.Id, "qinfo", app.Id, new RectangleF(area.X, area.Y, contentW, area.Height), detailTip, true);
+                return tile.Bottom;
             }
         }
 
-        private void DrawQuotaBarRow(Graphics g, QuotaWindow win, float x, float y, float width, string sourceTag, bool showTag)
+        private void DrawBentoQuotaTile(Graphics g, RectangleF tile, QuotaWindow win, Color brandColor, int alpha)
         {
-            double roundedUsed = Math.Round(win.UsedPercent);
-            double roundedRem = Math.Max(0, Math.Min(100, 100 - roundedUsed));
-            Color barColor = GetQuotaColor(roundedUsed);
+            bool resetPassed = win.ResetsAtUtc.HasValue && win.ResetsAtUtc.Value <= DateTime.UtcNow;
+            double roundedUsed = resetPassed ? 0.0 : Math.Round(win.UsedPercent);
+            double roundedRem = Math.Max(0.0, Math.Min(100.0, 100.0 - roundedUsed));
+            Color effectiveAccent = (roundedRem <= 15.0)
+                ? RedMuted
+                : Color.FromArgb(alpha, brandColor.R, brandColor.G, brandColor.B);
+
+            using (var tp = IconRenderer.CreateRoundedRect(tile, S(8)))
+            using (var tbg = new SolidBrush(BgTile))
+            using (var tpen = new Pen(BorderTile, 1f))
+            {
+                g.FillPath(tbg, tp);
+                g.DrawPath(tpen, tp);
+            }
+
+            float padX = S(9);
+            float innerW = tile.Width - padX * 2f;
+
+            // Line 1: Window label (uppercase) left + Reset countdown right
+            string winLabel = ((win.Label ?? "QUOTA").Trim().ToUpperInvariant());
+            if (winLabel.Length <= 4) winLabel = winLabel + " QUOTA";
             string resetText = win.FormatResetCountdown();
-
-            // Measure & lay out right side FIRST so left label can never collide!
-            float rightEdge = x + width;
-            if (showTag && !string.IsNullOrEmpty(sourceTag))
+            if (resetText.StartsWith("Reset ", StringComparison.OrdinalIgnoreCase))
             {
-                float pillW = Math.Min(S(96), MeasurePillWidth(g, sourceTag));
-                rightEdge -= pillW;
-                bool isWarnPill = sourceTag.IndexOf("429", StringComparison.OrdinalIgnoreCase) >= 0;
-                DrawMiniPill(g, sourceTag, rightEdge, y - S(1), pillW,
-                    isWarnPill ? Color.FromArgb(68, 36, 26) : Color.FromArgb(36, 44, 60),
-                    isWarnPill ? AmberWarn : TextSecondary);
-                rightEdge -= S(6);
+                resetText = resetText.Substring(6);
             }
 
-            if (!string.IsNullOrEmpty(resetText))
+            float resetW = !string.IsNullOrEmpty(resetText) ? Math.Min(innerW * 0.5f, g.MeasureString(resetText, _fontMicro).Width + S(2)) : 0f;
+            using (var lblBr = new SolidBrush(TextMuted))
+            using (var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+            using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
             {
-                var resetSize = g.MeasureString(resetText, _fontMicro);
-                float rw = Math.Min(S(96), resetSize.Width + S(2));
-                rightEdge -= rw;
-                using (var rb = new SolidBrush(TextMuted))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Far, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+                g.DrawString(winLabel, _fontMicro, lblBr, new RectangleF(tile.X + padX, tile.Y + S(6), Math.Max(S(24), innerW - resetW - S(4)), S(13)), sfL);
+                if (resetW > 0f)
                 {
-                    g.DrawString(resetText, _fontMicro, rb, new RectangleF(rightEdge, y, rw, S(15)), sf);
+                    g.DrawString(resetText, _fontMicro, lblBr, new RectangleF(tile.Right - padX - resetW, tile.Y + S(6), resetW, S(13)), sfR);
                 }
-                rightEdge -= S(6);
             }
 
-            // Left side: [Trimmed Label:] [XX% frei] bounded strictly left of rightEdge
-            string pctText = L.F("{0:0}% free", "{0:0}% frei", roundedRem);
-            float pctW = g.MeasureString(pctText, _fontSmallBold).Width + S(2);
-            float availLeftW = Math.Max(S(30), rightEdge - x);
-            float maxLblW = Math.Max(S(18), availLeftW - pctW - S(2));
-
-            string lblWithColon = (win.Label ?? "Pool") + ":";
-            float rawLblW = g.MeasureString(lblWithColon, _fontMicro).Width;
-            float actualLblW = Math.Min(rawLblW, maxLblW);
-
-            using (var lblBrush = new SolidBrush(TextSecondary))
-            using (var pctBrush = new SolidBrush(barColor))
-            using (var sf = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+            // Line 2: Large tabular percentage + AI-colored "free"
+            string pctTxt = string.Format("{0:0}%", roundedRem);
+            string freeTxt = L.T("free", "frei");
+            using (var pctBr = new SolidBrush(roundedRem <= 15.0 ? RedMutedHover : TextPrimary))
+            using (var freeBr = new SolidBrush(effectiveAccent))
+            using (var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
             {
-                g.DrawString(lblWithColon, _fontMicro, lblBrush, new RectangleF(x, y, actualLblW + S(2), S(15)), sf);
-                float pctX = x + actualLblW + S(2);
-                float pctAvail = Math.Max(S(16), rightEdge - pctX);
-                g.DrawString(pctText, _fontSmallBold, pctBrush, new RectangleF(pctX, y - S(1), pctAvail, S(16)), sf);
+                g.DrawString(pctTxt, _fontBigPct, pctBr, new RectangleF(tile.X + padX, tile.Y + S(21), innerW * 0.68f, S(21)), sfL);
+                g.DrawString(freeTxt, _fontMicro, freeBr, new RectangleF(tile.X + padX + innerW * 0.55f, tile.Y + S(25), innerW * 0.45f, S(15)), sfR);
             }
 
-            // Fuel gauge progress bar
-            float barY = y + S(15);
-            float barH = S(4.5f);
-            using (var bgPath = IconRenderer.CreateRoundedRect(new RectangleF(x, barY, width, barH), barH / 2f))
-            using (var bgBrush = new SolidBrush(Color.FromArgb(38, 44, 58)))
+            // Line 3: Razor-thin 3px AI-colored progress meter
+            float barY = tile.Bottom - S(8.5f);
+            float barH = S(3.0f);
+            using (var bgPath = IconRenderer.CreateRoundedRect(new RectangleF(tile.X + padX, barY, innerW, barH), barH / 2f))
+            using (var bgBr = new SolidBrush(Color.FromArgb(24, 29, 41)))
             {
-                g.FillPath(bgBrush, bgPath);
+                g.FillPath(bgBr, bgPath);
             }
-
-            float remFrac = (float)(win.RemainingPercent / 100.0);
-            float barFillW = Math.Max(remFrac > 0.01f ? S(4) : 0, width * remFrac);
-            if (barFillW > 0)
+            float fillW = roundedRem > 0.5 ? Math.Max(S(4), innerW * (float)(roundedRem / 100.0)) : 0f;
+            if (fillW > 0f)
             {
-                using (var fPath = IconRenderer.CreateRoundedRect(new RectangleF(x, barY, barFillW, barH), barH / 2f))
-                using (var fBrush = new SolidBrush(barColor))
+                using (var fPath = IconRenderer.CreateRoundedRect(new RectangleF(tile.X + padX, barY, Math.Min(innerW, fillW), barH), barH / 2f))
+                using (var fBr = new SolidBrush(effectiveAccent))
                 {
-                    g.FillPath(fBrush, fPath);
+                    g.FillPath(fBr, fPath);
                 }
             }
         }
@@ -1259,7 +1297,7 @@ namespace AgentMute
                 hotkeyText = L.T("Hotkey off", "Hotkey aus");
             }
 
-            var exitRect = new RectangleF(Width - S(64), y + S(5), S(52), footerH - S(10));
+            var exitRect = new RectangleF(Width - S(48), y + S(5), S(36), footerH - S(10));
             bool exitHover = (_hoveredHitId == "ftr_exit");
             using (var eb = new SolidBrush(exitHover ? RedMutedHover : TextMuted))
             using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
@@ -1268,8 +1306,17 @@ namespace AgentMute
             }
             AddHit("ftr_exit", "exit", "", exitRect, L.T("Quit AgentMute completely", "AgentMute komplett beenden"), false);
 
+            var kofiRect = new RectangleF(exitRect.X - S(52), y + S(5), S(46), footerH - S(10));
+            bool kofiHover = (_hoveredHitId == "ftr_kofi");
+            using (var kb = new SolidBrush(kofiHover ? RedMutedHover : Color.FromArgb(200, 244, 114, 182)))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+            {
+                g.DrawString("♥ Ko-fi", _fontMicro, kb, kofiRect, sf);
+            }
+            AddHit("ftr_kofi", "kofi", "", kofiRect, L.T("Support AgentMute on Ko-fi", "AgentMute auf Ko-fi unterstützen"), false);
+
             bool hasUpdate = _updateInfo != null && _updateInfo.UpdateAvailable && !string.IsNullOrEmpty(_updateInfo.LatestVersion);
-            float rightBound = exitRect.X - S(6);
+            float rightBound = kofiRect.X - S(8);
 
             if (hasUpdate)
             {
@@ -1325,6 +1372,7 @@ namespace AgentMute
             string suffix = ":" + appId;
             if (!_hoveredHitId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return false;
             return _hoveredHitId.StartsWith("mute:", StringComparison.OrdinalIgnoreCase) ||
+                   _hoveredHitId.StartsWith("mute_spk:", StringComparison.OrdinalIgnoreCase) ||
                    _hoveredHitId.StartsWith("traypin:", StringComparison.OrdinalIgnoreCase) ||
                    _hoveredHitId.StartsWith("focus:", StringComparison.OrdinalIgnoreCase) ||
                    _hoveredHitId.StartsWith("vol:", StringComparison.OrdinalIgnoreCase) ||
@@ -1335,8 +1383,8 @@ namespace AgentMute
         private void DrawIconButton(Graphics g, string id, RectangleF rect, string tooltip, bool active, Action<Graphics, RectangleF, Color> drawGlyph)
         {
             bool hover = (_hoveredHitId == id);
-            Color bg = active ? Color.FromArgb(55, AccentIndigo.R, AccentIndigo.G, AccentIndigo.B)
-                              : (hover ? Color.FromArgb(46, 54, 72) : Color.FromArgb(30, 35, 48));
+            Color bg = active ? Color.FromArgb(45, AccentIndigo.R, AccentIndigo.G, AccentIndigo.B)
+                              : (hover ? Color.FromArgb(28, 34, 48) : Color.FromArgb(18, 22, 32));
             Color border = active ? AccentIndigo : BorderSubtle;
             Color fg = active ? Color.White : (hover ? TextPrimary : TextSecondary);
 
@@ -1389,22 +1437,31 @@ namespace AgentMute
         {
             float cx = r.X + r.Width / 2f;
             float cy = r.Y + r.Height / 2f;
-            float rad = S(5.5f);
+            float rad = S(5.4f);
 
             var state = g.Save();
             g.TranslateTransform(cx, cy);
             if (rotationDeg != 0f) g.RotateTransform(rotationDeg);
 
-            using (var pen = new Pen(fg, S(1.6f)))
+            using (var pen = new Pen(fg, S(1.55f)))
             {
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
-                g.DrawArc(pen, -rad, -rad, rad * 2, rad * 2, -45, 285);
-                // Crisp tangential arrowhead at start angle (-45 deg -> top-right)
+                pen.LineJoin = LineJoin.Round;
+
+                // Clean Lucide RotateCw arc: starts at +40 deg (bottom-right) and sweeps 275 deg clockwise into -45 deg (top-right)
+                g.DrawArc(pen, -rad, -rad, rad * 2f, rad * 2f, 40f, 275f);
+
+                // Crisp 90-degree clockwise arrowhead directly at the arc tip (-45 deg)
                 float tipX = (float)(Math.Cos(-Math.PI / 4.0) * rad);
                 float tipY = (float)(Math.Sin(-Math.PI / 4.0) * rad);
-                g.DrawLine(pen, tipX, tipY, tipX - S(3.2f), tipY - S(0.4f));
-                g.DrawLine(pen, tipX, tipY, tipX + S(0.4f), tipY - S(3.2f));
+                float arm = S(3.3f);
+                g.DrawLines(pen, new PointF[]
+                {
+                    new PointF(tipX, tipY - arm),
+                    new PointF(tipX, tipY),
+                    new PointF(tipX - arm, tipY)
+                });
             }
             g.Restore(state);
         }
@@ -1668,6 +1725,14 @@ namespace AgentMute
             {
                 _controller.OpenUpdateReleasePage();
             }
+            else if (hit.Kind == "kofi")
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UpdateService.SupportUrl) { UseShellExecute = true });
+                }
+                catch { }
+            }
             else if (hit.Kind == "exit")
             {
                 _controller.ExitApplication();
@@ -1852,6 +1917,7 @@ namespace AgentMute
         {
             if (_fontTitle != null) { _fontTitle.Dispose(); _fontTitle = null; }
             if (_fontAppName != null) { _fontAppName.Dispose(); _fontAppName = null; }
+            if (_fontBigPct != null) { _fontBigPct.Dispose(); _fontBigPct = null; }
             if (_fontBody != null) { _fontBody.Dispose(); _fontBody = null; }
             if (_fontSmall != null) { _fontSmall.Dispose(); _fontSmall = null; }
             if (_fontSmallBold != null) { _fontSmallBold.Dispose(); _fontSmallBold = null; }
