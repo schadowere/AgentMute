@@ -1,7 +1,8 @@
-AGENTMUTE — THIRD-PARTY NOTICES & TRADEMARK DISCLAIMER
+AIOVERSEER — THIRD-PARTY NOTICES & TRADEMARK DISCLAIMER
 
-AgentMute is an independent Windows utility developed without affiliation,
-sponsorship, or endorsement from any third-party AI or software vendor.
+AIOverseer (formerly AgentMute) is an independent Windows utility developed
+without affiliation, sponsorship, or endorsement from any third-party AI or
+software vendor.
 
 Mentioned product names are trademarks or registered trademarks of their
 respective owners:
@@ -13,7 +14,7 @@ respective owners:
 - Perplexity — Perplexity AI, Inc.
 - Windows, Visual Studio Code — Microsoft Corporation
 
-AgentMute ships no proprietary third-party brand logos or artwork. App badges
+AIOverseer ships no proprietary third-party brand logos or artwork. App badges
 are original typographic monograms rendered dynamically on your device (with
 optional runtime extraction of icons from applications already installed on
 your own computer).

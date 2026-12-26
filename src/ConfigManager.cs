@@ -11,15 +11,44 @@ namespace AgentMute
     public static class ConfigManager
     {
         private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string RunValueName = "AgentMute";
+        private const string RunValueName = "AIOverseer";
+        private const string LegacyRunValueName = "AgentMute";
         private static readonly object FileLock = new object();
+        private static bool _legacyMigrationChecked;
 
         public static string AppDataDirectory
         {
             get
             {
                 string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                return Path.Combine(baseDir, "AgentMute");
+                string newDir = Path.Combine(baseDir, "AIOverseer");
+                if (!_legacyMigrationChecked)
+                {
+                    _legacyMigrationChecked = true;
+                    TryMigrateLegacyAppData(Path.Combine(baseDir, "AgentMute"), newDir);
+                }
+                return newDir;
+            }
+        }
+
+        private static void TryMigrateLegacyAppData(string oldDir, string newDir)
+        {
+            try
+            {
+                if (!Directory.Exists(oldDir)) return;
+                if (File.Exists(Path.Combine(newDir, "config.json"))) return;
+                if (!Directory.Exists(newDir)) Directory.CreateDirectory(newDir);
+                foreach (var srcFile in Directory.GetFiles(oldDir))
+                {
+                    string dstFile = Path.Combine(newDir, Path.GetFileName(srcFile));
+                    if (!File.Exists(dstFile))
+                    {
+                        try { File.Copy(srcFile, dstFile, false); } catch { }
+                    }
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -43,7 +72,7 @@ namespace AgentMute
                     DisplayName = "Claude",
                     ShortBadge = "C",
                     BrandIcon = "appicon",
-                    AccentHex = "#D97757",
+                    AccentHex = "#F2744B",
                     ProcessNames = new List<string> { "claude", "claude-desktop", "anthropicclaude" },
                     PathKeywords = new List<string> { @"\AnthropicClaude\", @"\Programs\Claude\", @"WindowsApps\Claude_" },
                     WindowKeywords = new List<string> { "Claude" },
@@ -60,7 +89,7 @@ namespace AgentMute
                     DisplayName = "Antigravity",
                     ShortBadge = "A",
                     BrandIcon = "appicon",
-                    AccentHex = "#5B8DEF",
+                    AccentHex = "#4D8FFF",
                     ProcessNames = new List<string> { "antigravity", "agy", "antigravity-app", "antigravity-ide" },
                     PathKeywords = new List<string> { @"\Programs\Antigravity\", @"\Google\Antigravity\", @"\Local\Antigravity\" },
                     WindowKeywords = new List<string> { "Antigravity" },
@@ -77,7 +106,7 @@ namespace AgentMute
                     DisplayName = "Codex",
                     ShortBadge = "X",
                     BrandIcon = "appicon",
-                    AccentHex = "#10A37F",
+                    AccentHex = "#10D298",
                     ProcessNames = new List<string> { "codex", "codex-desktop", "openai-codex" },
                     PathKeywords = new List<string> { @"\OpenAI\Codex\", @"\Programs\Codex\", @"WindowsApps\OpenAI.Codex" },
                     WindowKeywords = new List<string> { "Codex" },
@@ -129,7 +158,7 @@ namespace AgentMute
                     DisplayName = "ChatGPT",
                     ShortBadge = "GP",
                     BrandIcon = "codex",
-                    AccentHex = "#10A37F",
+                    AccentHex = "#10D298",
                     ProcessNames = new List<string> { "chatgpt" },
                     PathKeywords = new List<string> { @"OpenAI.ChatGPT" },
                     WindowKeywords = new List<string> { "ChatGPT" },
@@ -288,6 +317,15 @@ namespace AgentMute
             if (string.IsNullOrWhiteSpace(cfg.Language)) cfg.Language = "auto";
             if (cfg.QuotaRefreshMinutes < 2) cfg.QuotaRefreshMinutes = 5;
             if (cfg.QuotaRefreshMinutes > 1440) cfg.QuotaRefreshMinutes = 1440;
+            string sm = (cfg.SyncMode ?? "off").Trim().ToLowerInvariant();
+            if (sm != "git" && sm != "folder") sm = "off";
+            cfg.SyncMode = sm;
+            if (cfg.SyncGitRepoUrl == null) cfg.SyncGitRepoUrl = "";
+            if (cfg.SyncFolderPath == null) cfg.SyncFolderPath = "";
+            if (cfg.SyncRetentionCount < 5) cfg.SyncRetentionCount = 25;
+            if (cfg.SyncRetentionCount > 100) cfg.SyncRetentionCount = 100;
+            if (cfg.SyncPollMinutes < 1) cfg.SyncPollMinutes = 3;
+            if (cfg.SyncPollMinutes > 120) cfg.SyncPollMinutes = 120;
 
             if (cfg.Apps == null)
             {
@@ -352,6 +390,18 @@ namespace AgentMute
                 if (string.IsNullOrWhiteSpace(app.AccentHex))
                 {
                     app.AccentHex = "#38BDF8";
+                }
+                else if (string.Equals(app.AccentHex, "#D97757", StringComparison.OrdinalIgnoreCase))
+                {
+                    app.AccentHex = "#F2744B";
+                }
+                else if (string.Equals(app.AccentHex, "#5B8DEF", StringComparison.OrdinalIgnoreCase))
+                {
+                    app.AccentHex = "#4D8FFF";
+                }
+                else if (string.Equals(app.AccentHex, "#10A37F", StringComparison.OrdinalIgnoreCase))
+                {
+                    app.AccentHex = "#10D298";
                 }
                 if (string.IsNullOrWhiteSpace(app.QuotaProvider))
                 {
@@ -508,12 +558,20 @@ namespace AgentMute
                         string cleanPath = exePath.Trim().Trim('"').TrimEnd('\\');
                         if (string.IsNullOrEmpty(cleanPath)) return;
                         key.SetValue(RunValueName, "\"" + cleanPath + "\" --autostart");
+                        if (key.GetValue(LegacyRunValueName) != null)
+                        {
+                            key.DeleteValue(LegacyRunValueName, false);
+                        }
                     }
                     else
                     {
                         if (key.GetValue(RunValueName) != null)
                         {
                             key.DeleteValue(RunValueName, false);
+                        }
+                        if (key.GetValue(LegacyRunValueName) != null)
+                        {
+                            key.DeleteValue(LegacyRunValueName, false);
                         }
                     }
                 }

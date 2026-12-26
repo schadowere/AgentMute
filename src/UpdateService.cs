@@ -25,7 +25,7 @@ namespace AgentMute
     /// </summary>
     public class UpdateService
     {
-        public const string CurrentAppVersion = "1.1.0";
+        public const string CurrentAppVersion = "1.2.0";
         public const string DefaultRepoSlug = "schadowere/AgentMute";
         public const string DefaultManifestUrl = "";
         public const string RepoUrl = "https://github.com/schadowere/AgentMute";
@@ -45,7 +45,7 @@ namespace AgentMute
             var handler = new HttpClientHandler { AllowAutoRedirect = false };
             var c = new HttpClient(handler);
             c.Timeout = TimeSpan.FromSeconds(8);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("AgentMute/" + CurrentAppVersion);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("AIOverseer/" + CurrentAppVersion);
             c.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             return c;
         }

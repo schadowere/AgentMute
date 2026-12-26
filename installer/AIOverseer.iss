@@ -1,13 +1,13 @@
-; AgentMute — Windows 11 Installer Script (Inno Setup 6)
-; Compile with: iscc installer\AgentMute.iss
+; AIOverseer — Windows 11 Installer Script (Inno Setup 6)
+; Compile with: iscc installer\AIOverseer.iss
 ; Optional Authenticode Signing:
-;   iscc /S"signtool=signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /a $f" installer\AgentMute.iss
+;   iscc /S"signtool=signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /a $f" installer\AIOverseer.iss
 
-#define MyAppName "AgentMute"
-#define MyAppVersion "1.1.0"
+#define MyAppName "AIOverseer"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "schadowere"
 #define MyAppURL "https://github.com/schadowere/AgentMute"
-#define MyAppExeName "AgentMute.exe"
+#define MyAppExeName "AIOverseer.exe"
 
 [Setup]
 AppId={{8F9C3E6B-4C7A-4D25-9B4E-A18F2C0D94E1}
@@ -25,14 +25,14 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=AgentMute-Setup-{#MyAppVersion}
-SetupIconFile=..\assets\AgentMute.ico
+OutputBaseFilename=AIOverseer-Setup-{#MyAppVersion}
+SetupIconFile=..\assets\AIOverseer.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 LicenseFile=..\LICENSE
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-AppMutex=Local\AgentMute_SingleInstance_Mutex_v4
+AppMutex=Local\AIOverseer_SingleInstance_Mutex_v1
 CloseApplications=force
 RestartApplications=yes
 
@@ -41,8 +41,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
-english.AutostartTask=Start AgentMute automatically with Windows (minimized to taskbar)
-german.AutostartTask=AgentMute automatisch mit Windows starten (minimiert in Taskleiste)
+english.AutostartTask=Start AIOverseer automatically with Windows (minimized to taskbar)
+german.AutostartTask=AIOverseer automatisch mit Windows starten (minimiert in Taskleiste)
 english.AutostartGroup=Startup:
 german.AutostartGroup=Autostart:
 english.DesktopIconTask=Create a desktop shortcut
@@ -59,7 +59,7 @@ Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:Aut
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:ShortcutsGroup}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\AgentMute.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\AIOverseer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\legal\PRIVACY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\legal\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -70,20 +70,21 @@ Name: "{group}\{cm:UninstallShortcut}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgentMute"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AIOverseer"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: files; Name: "{app}\AgentMute.prev.exe"
+Type: files; Name: "{app}\AIOverseer.prev.exe"
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    { Always clean Autostart key even if enabled inside Settings after install }
+    { Always clean Autostart keys even if enabled inside Settings after install }
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AIOverseer');
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AgentMute');
   end;
 end;

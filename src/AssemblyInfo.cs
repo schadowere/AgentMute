@@ -1,14 +1,14 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("AgentMute")]
-[assembly: AssemblyDescription("Native Windows 11 AI Agent Control Bar, Audio Mixer & Quota Monitor")]
+[assembly: AssemblyTitle("AIOverseer")]
+[assembly: AssemblyDescription("Native Windows 11 AI Command Center — Live Quotas, 1-Click Mute, Call Auto-Mute & Cross-PC AI Handoff")]
 [assembly: AssemblyConfiguration("Release")]
 [assembly: AssemblyCompany("schadowere")]
-[assembly: AssemblyProduct("AgentMute")]
+[assembly: AssemblyProduct("AIOverseer")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 schadowere · MIT License")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]

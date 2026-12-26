@@ -527,8 +527,9 @@ namespace AgentMute
                    p.Contains(@"\npm\");
         }
 
-        private static string FindInstalledExeForProfile(TrackedAppProfile app)
+        public static string FindInstalledExeForProfile(TrackedAppProfile app)
         {
+            if (app == null) return null;
             string id = (app.Id ?? "").Trim().ToLowerInvariant();
             string prov = (app.QuotaProvider ?? "").Trim().ToLowerInvariant();
 
@@ -555,6 +556,70 @@ namespace AgentMute
                 }
             }
 
+            return null;
+        }
+
+        public static string FindMsixAppUserModelId(TrackedAppProfile app)
+        {
+            if (app == null) return null;
+            string id = (app.Id ?? "").Trim().ToLowerInvariant();
+            string prov = (app.QuotaProvider ?? "").Trim().ToLowerInvariant();
+
+            string[] prefixes = null;
+            if (id == "claude" || prov == "claude") prefixes = new string[] { "Claude_" };
+            else if (id == "codex" || prov == "codex") prefixes = new string[] { "OpenAI.Codex_", "OpenAI.ChatGPT-Desktop_" };
+            else if (id == "chatgpt") prefixes = new string[] { "OpenAI.ChatGPT-Desktop_" };
+            if (prefixes == null) return null;
+
+            try
+            {
+                using (var root = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages", false))
+                {
+                    if (root == null) return null;
+                    string[] pkgNames = root.GetSubKeyNames();
+                    foreach (var prefix in prefixes)
+                    {
+                        foreach (var pkgName in pkgNames)
+                        {
+                            if (!pkgName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                            using (var pkgKey = root.OpenSubKey(pkgName, false))
+                            {
+                                string folder = pkgKey != null ? (pkgKey.GetValue("PackageRootFolder") as string) : null;
+                                if (string.IsNullOrWhiteSpace(folder)) continue;
+                                // Derive PackageFamilyName (<Name>_<PublisherId>) from PackageFullName (<Name>_<Ver>_<Arch>_<Res>_<PubId>)
+                                string[] parts = pkgName.Split('_');
+                                if (parts.Length < 2) continue;
+                                string pfn = parts[0] + "_" + parts[parts.Length - 1];
+                                string appId = TryReadAppxApplicationId(Path.Combine(folder, "AppxManifest.xml")) ?? "App";
+                                return pfn + "!" + appId;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        private static string TryReadAppxApplicationId(string manifestPath)
+        {
+            try
+            {
+                if (!File.Exists(manifestPath)) return null;
+                string xml = File.ReadAllText(manifestPath, Encoding.UTF8);
+                int idx = xml.IndexOf("<Application", StringComparison.OrdinalIgnoreCase);
+                if (idx < 0) return null;
+                int idPos = xml.IndexOf("Id=\"", idx, StringComparison.OrdinalIgnoreCase);
+                if (idPos < 0 || idPos > idx + 240) return null;
+                int start = idPos + 4;
+                int end = xml.IndexOf('"', start);
+                if (end > start) return xml.Substring(start, end - start);
+            }
+            catch
+            {
+            }
             return null;
         }
 

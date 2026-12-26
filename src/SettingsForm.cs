@@ -15,11 +15,11 @@ namespace AgentMute
         private bool _checked;
         private bool _hovered;
         private float _scale = 1.0f;
-        private Color _onColor = Color.FromArgb(241, 245, 249);
-        private Color _onKnobColor = Color.FromArgb(9, 11, 16);
-        private Color _offTrackColor = Color.FromArgb(35, 40, 54);
-        private Color _offBorderColor = Color.FromArgb(53, 61, 82);
-        private Color _disabledTextColor = Color.FromArgb(84, 96, 118);
+        private Color _onColor = Color.FromArgb(91, 150, 255);
+        private Color _onKnobColor = Color.FromArgb(250, 250, 250);
+        private Color _offTrackColor = Color.FromArgb(34, 34, 40);
+        private Color _offBorderColor = Color.FromArgb(52, 52, 62);
+        private Color _disabledTextColor = Color.FromArgb(88, 88, 98);
         private bool _switchOnRight;
 
         public event EventHandler CheckedChanged;
@@ -107,11 +107,11 @@ namespace AgentMute
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             float s = _scale;
-            float trackW = 34f * s;
-            float trackH = 19f * s;
+            float trackW = 32f * s;
+            float trackH = 17.5f * s;
             float trackX = _switchOnRight ? (Width - trackW - 2f * s) : (1f * s);
             float trackY = (Height - trackH) / 2f;
             var trackRect = new RectangleF(trackX, trackY, trackW, trackH);
@@ -122,21 +122,21 @@ namespace AgentMute
 
             if (!Enabled)
             {
-                trackFill = _checked ? Color.FromArgb(52, 58, 72) : Color.FromArgb(22, 26, 36);
-                trackBorder = Color.FromArgb(40, 46, 60);
-                knobColor = Color.FromArgb(90, 102, 122);
+                trackFill = _checked ? Color.FromArgb(54, 54, 62) : Color.FromArgb(24, 24, 29);
+                trackBorder = Color.FromArgb(40, 40, 48);
+                knobColor = Color.FromArgb(96, 96, 106);
             }
             else if (_checked)
             {
-                trackFill = _hovered ? Color.White : _onColor;
+                trackFill = _hovered ? IconRenderer.Lighten(_onColor, 0.10f) : _onColor;
                 trackBorder = trackFill;
                 knobColor = _onKnobColor;
             }
             else
             {
-                trackFill = _hovered ? Color.FromArgb(44, 51, 68) : _offTrackColor;
-                trackBorder = _hovered ? Color.FromArgb(72, 82, 106) : _offBorderColor;
-                knobColor = _hovered ? Color.FromArgb(203, 213, 225) : Color.FromArgb(148, 163, 184);
+                trackFill = _hovered ? Color.FromArgb(44, 44, 52) : _offTrackColor;
+                trackBorder = _hovered ? Color.FromArgb(68, 68, 78) : _offBorderColor;
+                knobColor = _hovered ? Color.FromArgb(212, 212, 220) : Color.FromArgb(148, 148, 158);
             }
 
             using (var trackPath = IconRenderer.CreateRoundedRect(trackRect, trackH / 2f))
@@ -170,11 +170,8 @@ namespace AgentMute
                 float textX = _switchOnRight ? 0f : (trackRect.Right + 10f * s);
                 float textW = _switchOnRight ? Math.Max(10f, trackRect.X - 10f * s) : Math.Max(10f, Width - textX);
                 var textRect = new RectangleF(textX, 0f, textW, Height);
-                using (var txtBr = new SolidBrush(Enabled ? ForeColor : _disabledTextColor))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
-                {
-                    g.DrawString(Text, Font, txtBr, textRect, sf);
-                }
+                ObsidianChrome.DrawCrispText(g, Text, Font, textRect, Enabled ? ForeColor : _disabledTextColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
         }
     }
@@ -265,13 +262,13 @@ namespace AgentMute
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             float s = _scale;
             var outer = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
             using (var op = IconRenderer.CreateRoundedRect(outer, 7.5f * s))
-            using (var obg = new SolidBrush(Color.FromArgb(9, 11, 16)))
-            using (var open = new Pen(Color.FromArgb(26, 31, 43), 1f))
+            using (var obg = new SolidBrush(Color.FromArgb(9, 9, 11)))
+            using (var open = new Pen(Color.FromArgb(34, 34, 40), 1f))
             {
                 g.FillPath(obg, op);
                 g.DrawPath(open, op);
@@ -292,18 +289,15 @@ namespace AgentMute
                 if (sel || hov)
                 {
                     using (var sp = IconRenderer.CreateRoundedRect(r, 5.5f * s))
-                    using (var sbr = new SolidBrush(sel ? Color.FromArgb(36, 42, 56) : Color.FromArgb(20, 24, 34)))
+                    using (var sbr = new SolidBrush(sel ? Color.FromArgb(34, 34, 41) : Color.FromArgb(22, 22, 27)))
                     {
                         g.FillPath(sbr, sp);
                     }
                 }
 
-                Color fg = sel ? Color.FromArgb(248, 250, 252) : (hov ? Color.FromArgb(203, 213, 225) : Color.FromArgb(148, 163, 184));
-                using (var tb = new SolidBrush(fg))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                {
-                    g.DrawString(_items[i], Font, tb, r, sf);
-                }
+                Color fg = sel ? Color.FromArgb(250, 250, 250) : (hov ? Color.FromArgb(218, 218, 226) : Color.FromArgb(164, 164, 174));
+                ObsidianChrome.DrawCrispText(g, _items[i], Font, r, fg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             }
         }
     }
@@ -320,23 +314,23 @@ namespace AgentMute
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         private static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
 
-        // Obsidian Sidebar Fintech Palette (Settings A)
-        private static readonly Color BgWindow = Color.FromArgb(9, 11, 16);
-        private static readonly Color BgSidebar = Color.FromArgb(11, 13, 19);
-        private static readonly Color BgDark = Color.FromArgb(14, 17, 24);
-        private static readonly Color BgPanel = Color.FromArgb(16, 19, 26);
-        private static readonly Color BgInput = Color.FromArgb(10, 12, 18);
-        private static readonly Color BgHover = Color.FromArgb(26, 31, 44);
-        private static readonly Color BorderSubtle = Color.FromArgb(28, 33, 46);
-        private static readonly Color DividerHairline = Color.FromArgb(23, 28, 40);
-        private static readonly Color TextLight = Color.FromArgb(248, 250, 252);
-        private static readonly Color TextSub = Color.FromArgb(148, 163, 184);
-        private static readonly Color TextDim = Color.FromArgb(100, 116, 139);
-        private static readonly Color Accent = Color.FromArgb(91, 141, 239);
-        private static readonly Color AccentSel = Color.FromArgb(26, 32, 46);
-        private static readonly Color GreenOk = Color.FromArgb(16, 163, 127);
-        private static readonly Color DangerRed = Color.FromArgb(190, 44, 62);
-        private static readonly Color DisabledBg = Color.FromArgb(24, 28, 38);
+        // Obsidian Hairline Palette (Pure Neutral Carbon — unified sheet, zero box-soup)
+        private static readonly Color BgWindow = Color.FromArgb(9, 9, 11);
+        private static readonly Color BgSidebar = Color.FromArgb(11, 11, 14);
+        private static readonly Color BgDark = Color.FromArgb(16, 16, 19);
+        private static readonly Color BgPanel = Color.FromArgb(16, 16, 19);
+        private static readonly Color BgInput = Color.FromArgb(11, 11, 14);
+        private static readonly Color BgHover = Color.FromArgb(26, 26, 32);
+        private static readonly Color BorderSubtle = Color.FromArgb(35, 35, 41);
+        private static readonly Color DividerHairline = Color.FromArgb(29, 29, 34);
+        private static readonly Color TextLight = Color.FromArgb(250, 250, 250);
+        private static readonly Color TextSub = Color.FromArgb(164, 164, 174);
+        private static readonly Color TextDim = Color.FromArgb(116, 116, 128);
+        private static readonly Color Accent = Color.FromArgb(77, 143, 255);
+        private static readonly Color AccentSel = Color.FromArgb(26, 26, 32);
+        private static readonly Color GreenOk = Color.FromArgb(16, 210, 152);
+        private static readonly Color DangerRed = Color.FromArgb(215, 52, 74);
+        private static readonly Color DisabledBg = Color.FromArgb(24, 24, 29);
 
         private static readonly string[] IconStyleValues = new string[] { "appicon", "monogram", "terminal" };
         private static readonly string[] LanguageValues = new string[] { "auto", "en", "de" };
@@ -370,7 +364,7 @@ namespace AgentMute
         private ModernToggleSwitch _chkOtherApps;
         private FintechSegmentedControl _segLanguage;
         private FintechSegmentedControl _segRefreshMins;
-        private ComboBox _cmbHotkey;
+        private ObsidianDropdown _cmbHotkey;
         private Button _btnCheckUpdate;
         private Label _lblUpdateStatus;
         private Button _btnResetStripPos;
@@ -381,11 +375,11 @@ namespace AgentMute
         private TextBox _txtBadge;
         private TextBox _txtColor;
         private Panel _pnlColorSwatch;
-        private ComboBox _cmbIconStyle;
+        private ObsidianDropdown _cmbIconStyle;
         private TextBox _txtProcesses;
         private TextBox _txtPaths;
         private TextBox _txtDashboard;
-        private ComboBox _cmbProvider;
+        private ObsidianDropdown _cmbProvider;
         private TextBox _txtCustomCmd;
         private ModernToggleSwitch _chkOwnTray;
         private ModernToggleSwitch _chkAppSticky;
@@ -430,19 +424,21 @@ namespace AgentMute
                 _scale = Math.Max(1.0f, g.DpiX / 96f);
             }
 
-            Text = L.T("AgentMute — Settings", "AgentMute — Einstellungen");
+            Text = L.T("AIOverseer — Settings", "AIOverseer — Einstellungen");
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
             int targetW = Math.Min(Si(748), Math.Max(Si(600), wa.Width - Si(24)));
-            int targetH = Math.Min(Si(584), Math.Max(Si(460), wa.Height - Si(44)));
+            int targetH = Math.Min(Si(616), Math.Max(Si(480), wa.Height - Si(44)));
             ClientSize = new Size(targetW, targetH);
             MinimumSize = new Size(targetW, targetH);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = BgDark;
+            BackColor = BgWindow;
             ForeColor = TextLight;
-            Font = new Font("Segoe UI", 8.8f, FontStyle.Regular);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            Font = ObsidianChrome.CreateUiFont(9.2f, false);
+            FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = false;
             MinimizeBox = false;
+            KeyPreview = true;
+            try { Icon = IconRenderer.CreateMainTrayIcon(0, 3, false); } catch { }
 
             BuildUi();
             LoadValues();
@@ -451,17 +447,21 @@ namespace AgentMute
 
         private int Si(float px) { return (int)Math.Round(px * _scale); }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                const int CS_DROPSHADOW = 0x00020000;
+                var cp = base.CreateParams;
+                cp.ClassStyle |= CS_DROPSHADOW;
+                return cp;
+            }
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try
-            {
-                int dark = 1;
-                DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-                int round = DWMWCP_ROUND;
-                DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-            }
-            catch { }
+            ObsidianChrome.ApplyWin11BorderlessChrome(this);
             ApplyDarkSubControlThemes();
         }
 
@@ -469,9 +469,6 @@ namespace AgentMute
         {
             TrySetDarkTheme(_lstApps, "DarkMode_Explorer");
             TrySetDarkTheme(_txtDiag, "DarkMode_Explorer");
-            TrySetDarkTheme(_cmbHotkey, "DarkMode_CFD");
-            TrySetDarkTheme(_cmbProvider, "DarkMode_CFD");
-            TrySetDarkTheme(_cmbIconStyle, "DarkMode_CFD");
         }
 
         private static void TrySetDarkTheme(Control ctrl, string themeName)
@@ -492,7 +489,49 @@ namespace AgentMute
 
         private void BuildUi()
         {
-            // Sticky Bottom Bar (#090B10 + hairline top divider)
+            // Custom Borderless Draggable Obsidian Hairline Header (ZERO gray Windows titlebar!)
+            var titleBar = new DoubleBufferedPanel
+            {
+                Dock = DockStyle.Top,
+                Size = new Size(ClientSize.Width, Si(50)),
+                BackColor = BgWindow
+            };
+            titleBar.Paint += delegate(object s, PaintEventArgs pe)
+            {
+                var g = pe.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                using (var topSheen = new Pen(Color.FromArgb(16, 255, 255, 255), 1f))
+                using (var bDiv = new Pen(DividerHairline, 1f))
+                {
+                    g.DrawLine(topSheen, 0, 0, titleBar.Width, 0);
+                    g.DrawLine(bDiv, 0, titleBar.Height - 1, titleBar.Width, titleBar.Height - 1);
+                }
+
+                IconRenderer.DrawWatchtowerArcBadge(g, new RectangleF(Si(16), (titleBar.Height - Si(22)) / 2f, Si(22), Si(22)), false, false, false);
+                using (var fBrand = ObsidianChrome.CreateUiFont(10.4f, true))
+                using (var fSub = ObsidianChrome.CreateUiFont(9.8f, false))
+                {
+                    float bx = Si(46);
+                    float bw = ObsidianChrome.MeasureCrispText(g, "AIOverseer", fBrand).Width + Si(2);
+                    ObsidianChrome.DrawCrispText(g, "AIOverseer", fBrand, new RectangleF(bx, 0, bw, titleBar.Height), TextLight, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                    ObsidianChrome.DrawCrispText(g, "·  " + L.T("Settings", "Einstellungen"), fSub, new RectangleF(bx + bw + Si(6), 0, Si(220), titleBar.Height), TextDim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                }
+            };
+            ObsidianChrome.AttachWindowDrag(titleBar, this);
+
+            var btnClose = new ObsidianCloseButton
+            {
+                Size = new Size(Si(28), Si(28)),
+                Location = new Point(ClientSize.Width - Si(14) - Si(28), (Si(50) - Si(28)) / 2),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                DpiScale = _scale
+            };
+            _toolTip.SetToolTip(btnClose, L.T("Close (Esc)", "Schließen (Esc)"));
+            btnClose.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            titleBar.Controls.Add(btnClose);
+
+            // Sticky Bottom Bar (#09090B + hairline top divider)
             var bottomBar = new Panel
             {
                 Dock = DockStyle.Bottom,
@@ -502,20 +541,20 @@ namespace AgentMute
             };
             bottomBar.Paint += delegate(object s, PaintEventArgs e)
             {
-                using (var pen = new Pen(BorderSubtle, 1f))
+                using (var pen = new Pen(DividerHairline, 1f))
                 {
                     e.Graphics.DrawLine(pen, 0, 0, bottomBar.Width, 0);
                 }
             };
 
-            // Pure-white Fintech Primary CTA ("Save changes")
-            var btnSave = CreateRoundedButton(L.T("Save changes", "Speichern"), Color.FromArgb(248, 250, 252), Color.FromArgb(9, 11, 16), Color.Transparent, Si(112), Si(31), true);
+            // Refined Platinum Primary CTA ("Save changes")
+            var btnSave = CreateRoundedButton(L.T("Save changes", "Speichern"), Color.FromArgb(250, 250, 250), Color.FromArgb(9, 9, 11), Color.Transparent, Si(112), Si(31), true);
             btnSave.Dock = DockStyle.Right;
             btnSave.Click += OnSaveClick;
 
             var spacer = new Panel { Dock = DockStyle.Right, Width = Si(8) };
 
-            var btnCancel = CreateRoundedButton(L.Cancel, Color.FromArgb(18, 22, 32), TextSub, BorderSubtle, Si(88), Si(31), false);
+            var btnCancel = CreateRoundedButton(L.Cancel, Color.FromArgb(24, 24, 29), TextSub, BorderSubtle, Si(88), Si(31), false);
             btnCancel.Dock = DockStyle.Right;
             btnCancel.Click += delegate
             {
@@ -532,7 +571,7 @@ namespace AgentMute
                 AutoSize = false,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 7.9f)
+                Font = new Font("Segoe UI", 8.0f)
             };
 
             bottomBar.Controls.Add(lblHint);
@@ -543,30 +582,18 @@ namespace AgentMute
             AcceptButton = btnSave;
             CancelButton = btnCancel;
 
-            // Left Obsidian Navigation Sidebar (Settings A)
+            // Left Obsidian Navigation Sidebar (clean directly under shared header)
             var sidebar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = Si(174),
+                Width = Si(172),
                 BackColor = BgSidebar
             };
             sidebar.Paint += delegate(object s, PaintEventArgs e)
             {
-                var g = e.Graphics;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-                using (var pen = new Pen(BorderSubtle, 1f))
+                using (var pen = new Pen(DividerHairline, 1f))
                 {
-                    g.DrawLine(pen, sidebar.Width - 1, 0, sidebar.Width - 1, sidebar.Height);
-                }
-
-                // Top brand block: Obsidian Equalizer mini-logo + AgentMute
-                IconRenderer.DrawObsidianEqualizerBadge(g, new RectangleF(Si(16), Si(16), Si(24), Si(24)), null, null, false, false);
-                using (var titleFont = new Font("Segoe UI Semibold", 9.8f, FontStyle.Regular))
-                using (var titleBr = new SolidBrush(TextLight))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center })
-                {
-                    g.DrawString("AgentMute", titleFont, titleBr, new RectangleF(Si(47), Si(15), Si(118), Si(26)), sf);
+                    e.Graphics.DrawLine(pen, sidebar.Width - 1, 0, sidebar.Width - 1, sidebar.Height);
                 }
             };
 
@@ -578,7 +605,7 @@ namespace AgentMute
                 L.T("Diagnostics", "Diagnose")
             };
 
-            int ny = Si(58);
+            int ny = Si(14);
             for (int i = 0; i < navTitles.Length; i++)
             {
                 int capturedIdx = i;
@@ -586,7 +613,7 @@ namespace AgentMute
                 var navItem = new DoubleBufferedPanel
                 {
                     Location = new Point(Si(10), ny),
-                    Size = new Size(Si(154), Si(34)),
+                    Size = new Size(Si(152), Si(34)),
                     BackColor = BgSidebar,
                     Cursor = Cursors.Hand
                 };
@@ -594,37 +621,36 @@ namespace AgentMute
                 {
                     var g = pe.Graphics;
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                     bool active = (_activeTabIndex == capturedIdx);
                     bool hovered = (_hoveredNavIndex == capturedIdx && !active);
 
                     if (active || hovered)
                     {
                         using (var p = IconRenderer.CreateRoundedRect(new RectangleF(0.5f, 0.5f, navItem.Width - 1f, navItem.Height - 1f), Si(8)))
-                        using (var br = new SolidBrush(active ? Color.FromArgb(26, 31, 43) : Color.FromArgb(18, 22, 31)))
+                        using (var br = new SolidBrush(active ? Color.FromArgb(24, 24, 30) : Color.FromArgb(18, 18, 22)))
                         {
                             g.FillPath(br, p);
                         }
                     }
 
-                    Color fg = active ? TextLight : (hovered ? Color.FromArgb(203, 213, 225) : TextSub);
+                    Color fg = active ? TextLight : (hovered ? Color.FromArgb(212, 212, 220) : TextSub);
                     DrawSidebarNavGlyph(g, capturedIdx, new RectangleF(Si(10), Si(9), Si(15), Si(15)), fg);
 
-                    using (var f = new Font(active ? "Segoe UI Semibold" : "Segoe UI", 8.8f, FontStyle.Regular))
-                    using (var tb = new SolidBrush(fg))
-                    using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    using (var f = ObsidianChrome.CreateUiFont(9.2f, active))
                     {
-                        g.DrawString(title, f, tb, new RectangleF(Si(32), 0, Si(92), navItem.Height), sf);
+                        ObsidianChrome.DrawCrispText(g, title, f, new RectangleF(Si(32), 0, Si(94), navItem.Height), fg,
+                            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                     }
 
-                    // 3 crisp AI brand color dots on the "AI Agents" nav item!
+                    // 3 crisp AI brand color dots on the "AI Agents" nav item
                     if (capturedIdx == 1)
                     {
                         Color[] aiDots = new Color[]
                         {
-                            Color.FromArgb(224, 122, 95),
-                            Color.FromArgb(91, 141, 239),
-                            Color.FromArgb(16, 163, 127)
+                            Color.FromArgb(242, 116, 75),
+                            Color.FromArgb(77, 143, 255),
+                            Color.FromArgb(16, 210, 152)
                         };
                         float dotS = Si(5);
                         float dx = navItem.Width - Si(28);
@@ -646,23 +672,19 @@ namespace AgentMute
                 ny += Si(38);
             }
 
-            // Bottom of Sidebar: version + rose-tinted Ko-fi support pill
+            // Bottom of Sidebar: calm version + refined monochrome Ko-fi link (ZERO noisy pink box!)
             var sideFooter = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = Si(74),
-                BackColor = BgSidebar,
-                Padding = new Padding(Si(12), Si(8), Si(12), Si(12))
+                Height = Si(58),
+                BackColor = BgSidebar
             };
             sideFooter.Paint += delegate(object s, PaintEventArgs pe)
             {
                 using (var pen = new Pen(DividerHairline, 1f))
                 {
-                    pe.Graphics.DrawLine(pen, Si(12), 0, sideFooter.Width - Si(12), 0);
-                }
-                using (var penR = new Pen(BorderSubtle, 1f))
-                {
-                    pe.Graphics.DrawLine(penR, sideFooter.Width - 1, 0, sideFooter.Width - 1, sideFooter.Height);
+                    pe.Graphics.DrawLine(pen, Si(14), 0, sideFooter.Width - Si(14), 0);
+                    pe.Graphics.DrawLine(pen, sideFooter.Width - 1, 0, sideFooter.Width - 1, sideFooter.Height);
                 }
             };
 
@@ -671,17 +693,26 @@ namespace AgentMute
                 Text = "v" + UpdateService.CurrentAppVersion + " · MIT",
                 UseMnemonic = false,
                 ForeColor = TextDim,
-                Location = new Point(Si(14), Si(8)),
-                Size = new Size(Si(144), Si(18)),
-                Font = new Font("Segoe UI", 7.6f)
+                Location = new Point(Si(16), Si(10)),
+                Size = new Size(Si(140), Si(16)),
+                Font = new Font("Segoe UI", 8.0f)
             };
             sideFooter.Controls.Add(lblVer);
 
-            var btnSupport = CreateRoundedButton("♥ Support on Ko-fi", Color.FromArgb(36, 20, 28), Color.FromArgb(253, 164, 175), Color.FromArgb(78, 34, 51), Si(148), Si(30), false);
-            btnSupport.Location = new Point(Si(12), Si(32));
-            btnSupport.Font = new Font("Segoe UI Semibold", 8.0f, FontStyle.Regular);
-            _toolTip.SetToolTip(btnSupport, L.T("Support AgentMute development on Ko-fi", "AgentMute auf Ko-fi unterstützen"));
-            btnSupport.Click += delegate
+            var lblSupport = new Label
+            {
+                Text = L.T("Support on Ko-fi ↗", "Ko-fi unterstützen ↗"),
+                UseMnemonic = false,
+                ForeColor = TextSub,
+                Location = new Point(Si(16), Si(29)),
+                Size = new Size(Si(140), Si(20)),
+                Font = new Font("Segoe UI", 8.2f),
+                Cursor = Cursors.Hand
+            };
+            _toolTip.SetToolTip(lblSupport, L.T("Support AIOverseer development on Ko-fi", "AIOverseer auf Ko-fi unterstützen"));
+            lblSupport.MouseEnter += delegate { lblSupport.ForeColor = TextLight; };
+            lblSupport.MouseLeave += delegate { lblSupport.ForeColor = TextSub; };
+            lblSupport.Click += delegate
             {
                 try
                 {
@@ -689,10 +720,10 @@ namespace AgentMute
                 }
                 catch { }
             };
-            sideFooter.Controls.Add(btnSupport);
+            sideFooter.Controls.Add(lblSupport);
             sidebar.Controls.Add(sideFooter);
 
-            // Right Content Host (#0E1118)
+            // Right Content Host (#101013 unified Obsidian Hairline sheet)
             var contentHost = new Panel { Dock = DockStyle.Fill, BackColor = BgDark };
             var pageGeneral = new Panel { Dock = DockStyle.Fill, BackColor = BgDark, AutoScroll = true };
             var pageApps = new Panel { Dock = DockStyle.Fill, BackColor = BgDark, AutoScroll = true };
@@ -717,6 +748,7 @@ namespace AgentMute
             Controls.Add(contentHost);
             Controls.Add(sidebar);
             Controls.Add(bottomBar);
+            Controls.Add(titleBar);
         }
 
         private void DrawSidebarNavGlyph(Graphics g, int index, RectangleF r, Color color)
@@ -861,7 +893,7 @@ namespace AgentMute
             _cmbHotkey = CreateDarkCombo(Si(122), Si(12), Si(142), new string[] { "Ctrl+Alt+M", "Ctrl+Shift+M", "Alt+Shift+M", "Ctrl+Alt+F9", L.OffWord });
             toolsCard.Controls.Add(_cmbHotkey);
 
-            _btnResetStripPos = CreateRoundedButton(L.T("Reset Strip Position", "Position zurücksetzen"), Color.FromArgb(20, 24, 34), TextLight, BorderSubtle, Si(144), Si(26), false);
+            _btnResetStripPos = CreateRoundedButton(L.T("Reset Strip Position", "Position zurücksetzen"), Color.FromArgb(24, 24, 29), TextLight, BorderSubtle, Si(144), Si(26), false);
             ((RoundedFintechButton)_btnResetStripPos).CornerBackdrop = BgPanel;
             _btnResetStripPos.Location = new Point(Si(276), Si(12));
             _btnResetStripPos.Font = new Font("Segoe UI", 8.0f);
@@ -873,7 +905,7 @@ namespace AgentMute
             };
             toolsCard.Controls.Add(_btnResetStripPos);
 
-            var btnWizard = CreateRoundedButton(L.T("Setup", "Setup"), Color.FromArgb(20, 24, 34), TextSub, BorderSubtle, Si(80), Si(26), false);
+            var btnWizard = CreateRoundedButton(L.T("Setup", "Setup"), Color.FromArgb(24, 24, 29), TextSub, BorderSubtle, Si(80), Si(26), false);
             ((RoundedFintechButton)btnWizard).CornerBackdrop = BgPanel;
             btnWizard.Location = new Point(Si(428), Si(12));
             btnWizard.Font = new Font("Segoe UI", 8.0f);
@@ -898,21 +930,21 @@ namespace AgentMute
             toolsCard.Controls.Add(btnWizard);
 
             // Second utility row inside toolsCard
-            var btnExport = CreateRoundedButton(L.T("Export JSON", "Exportieren"), Color.FromArgb(20, 24, 34), TextSub, BorderSubtle, Si(112), Si(27), false);
+            var btnExport = CreateRoundedButton(L.T("Export JSON", "Exportieren"), Color.FromArgb(24, 24, 29), TextSub, BorderSubtle, Si(112), Si(27), false);
             ((RoundedFintechButton)btnExport).CornerBackdrop = BgPanel;
             btnExport.Location = new Point(Si(14), Si(50));
             btnExport.Font = new Font("Segoe UI", 8.0f);
             btnExport.Click += OnExportConfigClick;
             toolsCard.Controls.Add(btnExport);
 
-            var btnImport = CreateRoundedButton(L.T("Import JSON", "Importieren"), Color.FromArgb(20, 24, 34), TextSub, BorderSubtle, Si(112), Si(27), false);
+            var btnImport = CreateRoundedButton(L.T("Import JSON", "Importieren"), Color.FromArgb(24, 24, 29), TextSub, BorderSubtle, Si(112), Si(27), false);
             ((RoundedFintechButton)btnImport).CornerBackdrop = BgPanel;
             btnImport.Location = new Point(Si(134), Si(50));
             btnImport.Font = new Font("Segoe UI", 8.0f);
             btnImport.Click += OnImportConfigClick;
             toolsCard.Controls.Add(btnImport);
 
-            _btnCheckUpdate = CreateRoundedButton(L.T("Check Updates", "Nach Updates suchen"), Color.FromArgb(24, 29, 42), TextLight, BorderSubtle, Si(142), Si(27), false);
+            _btnCheckUpdate = CreateRoundedButton(L.T("Check Updates", "Nach Updates suchen"), Color.FromArgb(26, 26, 32), TextLight, BorderSubtle, Si(142), Si(27), false);
             ((RoundedFintechButton)_btnCheckUpdate).CornerBackdrop = BgPanel;
             _btnCheckUpdate.Location = new Point(Si(254), Si(50));
             _btnCheckUpdate.Font = new Font("Segoe UI", 8.0f);
@@ -932,8 +964,8 @@ namespace AgentMute
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Segoe UI", 7.8f),
                 Text = L.T(
-                    "Tip: Left-click Icon+Speaker = Mute/Unmute · Bars = Focus window · Alt+Drag = Move strip",
-                    "Tipp: Links (Icon+Speaker) = Stumm/An · Balken = Fenster öffnen · Alt+Ziehen = Verschieben")
+                    "Tip: Left-click Icon+Speaker = Mute/Unmute · Blocks = Focus window · Alt+Drag = Move strip",
+                    "Tipp: Links (Icon+Speaker) = Stumm/An · Blöcke = Fenster öffnen · Alt+Ziehen = Verschieben")
             };
             page.Controls.Add(_lblUpdateStatus);
         }
@@ -995,8 +1027,8 @@ namespace AgentMute
             using (var sfd = new SaveFileDialog
             {
                 Filter = "JSON (*.json)|*.json",
-                FileName = "agentmute-config.json",
-                Title = L.T("Export AgentMute Configuration", "AgentMute-Konfiguration exportieren")
+                FileName = "aioverseer-config.json",
+                Title = L.T("Export AIOverseer Configuration", "AIOverseer-Konfiguration exportieren")
             })
             {
                 if (sfd.ShowDialog(this) == DialogResult.OK)
@@ -1015,7 +1047,7 @@ namespace AgentMute
             using (var ofd = new OpenFileDialog
             {
                 Filter = "JSON (*.json)|*.json",
-                Title = L.T("Import AgentMute Configuration", "AgentMute-Konfiguration importieren")
+                Title = L.T("Import AIOverseer Configuration", "AIOverseer-Konfiguration importieren")
             })
             {
                 if (ofd.ShowDialog(this) == DialogResult.OK)
@@ -1025,7 +1057,7 @@ namespace AgentMute
                     {
                         MessageBox.Show(this,
                             L.T("Could not parse the selected configuration file.", "Die ausgewählte Konfigurationsdatei konnte nicht gelesen werden."),
-                            "AgentMute", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            "AIOverseer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     _workingConfig = imported;
@@ -1049,7 +1081,7 @@ namespace AgentMute
                 if (res == null)
                 {
                     _lblUpdateStatus.ForeColor = TextSub;
-                    _lblUpdateStatus.Text = L.F("AgentMute v{0} installed — no remote release feed reachable right now.", "AgentMute v{0} installiert — aktuell kein Update-Feed erreichbar.", UpdateService.CurrentAppVersion);
+                    _lblUpdateStatus.Text = L.F("AIOverseer v{0} installed — no remote release feed reachable right now.", "AIOverseer v{0} installiert — aktuell kein Update-Feed erreichbar.", UpdateService.CurrentAppVersion);
                 }
                 else if (res.UpdateAvailable)
                 {
@@ -1058,8 +1090,8 @@ namespace AgentMute
                     if (!string.IsNullOrEmpty(res.ReleaseUrl))
                     {
                         var ask = MessageBox.Show(this,
-                            L.F("AgentMute v{0} is available.\n\nOpen the download page in your browser?", "AgentMute v{0} ist verfügbar.\n\nDownload-Seite jetzt im Browser öffnen?", res.LatestVersion),
-                            "AgentMute Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                            L.F("AIOverseer v{0} is available.\n\nOpen the download page in your browser?", "AIOverseer v{0} ist verfügbar.\n\nDownload-Seite jetzt im Browser öffnen?", res.LatestVersion),
+                            "AIOverseer Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                         if (ask == DialogResult.Yes) UpdateService.OpenReleasePage(res);
                     }
                 }
@@ -1128,19 +1160,19 @@ namespace AgentMute
             _btnRemoveApp.Click += OnRemoveSelectedApp;
             page.Controls.Add(_btnRemoveApp);
 
-            _btnMoveUp = CreateRoundedButton(L.T("↑ Up", "↑ Hoch"), Color.FromArgb(20, 24, 34), TextLight, BorderSubtle, Si(79), Si(26), false);
+            _btnMoveUp = CreateRoundedButton(L.T("↑ Up", "↑ Hoch"), Color.FromArgb(24, 24, 29), TextLight, BorderSubtle, Si(79), Si(26), false);
             _btnMoveUp.Location = new Point(leftX, btnY + Si(34));
             _btnMoveUp.Font = new Font("Segoe UI", 7.9f);
             _btnMoveUp.Click += delegate { MoveSelectedApp(-1); };
             page.Controls.Add(_btnMoveUp);
 
-            _btnMoveDown = CreateRoundedButton(L.T("↓ Down", "↓ Runter"), Color.FromArgb(20, 24, 34), TextLight, BorderSubtle, Si(79), Si(26), false);
+            _btnMoveDown = CreateRoundedButton(L.T("↓ Down", "↓ Runter"), Color.FromArgb(24, 24, 29), TextLight, BorderSubtle, Si(79), Si(26), false);
             _btnMoveDown.Location = new Point(leftX + Si(85), btnY + Si(34));
             _btnMoveDown.Font = new Font("Segoe UI", 7.9f);
             _btnMoveDown.Click += delegate { MoveSelectedApp(1); };
             page.Controls.Add(_btnMoveDown);
 
-            var btnReset = CreateRoundedButton(L.T("Reset to Defaults", "Defaults laden"), Color.FromArgb(20, 24, 34), TextSub, BorderSubtle, listW, Si(26), false);
+            var btnReset = CreateRoundedButton(L.T("Reset to Defaults", "Defaults laden"), Color.FromArgb(24, 24, 29), TextSub, BorderSubtle, listW, Si(26), false);
             btnReset.Location = new Point(leftX, btnY + Si(66));
             btnReset.Font = new Font("Segoe UI", 7.9f);
             btnReset.Click += OnResetDefaultsClick;
@@ -1285,13 +1317,13 @@ namespace AgentMute
                     "Erkannte lokale CLI-Provider, WASAPI-Sessions & Claude-Statusline-Hook"), pad, Si(18), w);
 
             int toolY = Si(66);
-            var btnRefreshDiag = CreateRoundedButton(L.T("Rescan", "Scannen"), Color.FromArgb(248, 250, 252), Color.FromArgb(9, 11, 16), Color.Transparent, Si(84), Si(28), true);
+            var btnRefreshDiag = CreateRoundedButton(L.T("Rescan", "Scannen"), Color.FromArgb(248, 250, 252), Color.FromArgb(9, 9, 11), Color.Transparent, Si(84), Si(28), true);
             btnRefreshDiag.Location = new Point(pad, toolY);
             btnRefreshDiag.Font = new Font("Segoe UI Semibold", 8.0f, FontStyle.Regular);
             btnRefreshDiag.Click += delegate { RefreshDiagnostics(); };
             page.Controls.Add(btnRefreshDiag);
 
-            var btnCopyDiag = CreateRoundedButton(L.T("Copy Report", "Kopieren"), Color.FromArgb(20, 24, 34), TextLight, BorderSubtle, Si(96), Si(28), false);
+            var btnCopyDiag = CreateRoundedButton(L.T("Copy Report", "Kopieren"), Color.FromArgb(24, 24, 29), TextLight, BorderSubtle, Si(96), Si(28), false);
             btnCopyDiag.Location = new Point(pad + Si(92), toolY);
             btnCopyDiag.Font = new Font("Segoe UI", 8.0f);
             btnCopyDiag.Click += delegate
@@ -1308,7 +1340,7 @@ namespace AgentMute
             };
             page.Controls.Add(btnCopyDiag);
 
-            var btnOpenData = CreateRoundedButton(L.T("Data Folder", "Datenordner"), Color.FromArgb(20, 24, 34), TextLight, BorderSubtle, Si(98), Si(28), false);
+            var btnOpenData = CreateRoundedButton(L.T("Data Folder", "Datenordner"), Color.FromArgb(24, 24, 29), TextLight, BorderSubtle, Si(98), Si(28), false);
             btnOpenData.Location = new Point(pad + Si(196), toolY);
             btnOpenData.Font = new Font("Segoe UI", 8.0f);
             btnOpenData.Click += delegate
@@ -1335,8 +1367,8 @@ namespace AgentMute
                 try
                 {
                     var ask = MessageBox.Show(this,
-                        L.T("Add AgentMute's statusLine hook to ~/.claude/settings.json?\n\nClaude Code (Desktop & CLI) will then push live 5h/7d % automatically on every turn — zero token expiry and zero rate limits.",
-                            "AgentMute-Statusline in ~/.claude/settings.json eintragen?\n\nClaude Code (Desktop & CLI) sendet dann ab jedem Turn automatisch echte Live-5h/7d-% — ohne Token-Ablauf und ohne Rate-Limits."),
+                        L.T("Add AIOverseer's statusLine hook to ~/.claude/settings.json?\n\nClaude Code (Desktop & CLI) will then push live 5h/7d % automatically on every turn — zero token expiry and zero rate limits.",
+                            "AIOverseer-Statusline in ~/.claude/settings.json eintragen?\n\nClaude Code (Desktop & CLI) sendet dann ab jedem Turn automatisch echte Live-5h/7d-% — ohne Token-Ablauf und ohne Rate-Limits."),
                         L.T("Connect Claude Statusline", "Claude Statusline verbinden"),
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question);
@@ -1356,7 +1388,7 @@ namespace AgentMute
                         string snippet = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"\\\"" + exeEsc + "\\\" --ingest-claude-statusline\"\n  }\n}";
                         try { Clipboard.SetText(snippet); } catch { }
                     }
-                    MessageBox.Show(this, msg, "AgentMute", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    MessageBox.Show(this, msg, "AIOverseer", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 }
                 catch { }
             };
@@ -1641,7 +1673,7 @@ namespace AgentMute
             if (_txtCustomCmd == null || _cmbProvider == null) return;
             bool isCustom = string.Equals((_cmbProvider.SelectedItem ?? "").ToString(), "custom", StringComparison.OrdinalIgnoreCase);
             _txtCustomCmd.Enabled = isCustom;
-            _txtCustomCmd.BackColor = isCustom ? BgInput : Color.FromArgb(18, 21, 30);
+            _txtCustomCmd.BackColor = isCustom ? BgInput : Color.FromArgb(18, 18, 22);
             _txtCustomCmd.ForeColor = isCustom ? TextLight : TextDim;
         }
 
@@ -1832,11 +1864,12 @@ namespace AgentMute
         {
             var d = QuotaService.CollectDiagnostics(_audio);
             var lines = new List<string>();
-            lines.Add("=== AGENTMUTE v" + UpdateService.CurrentAppVersion + " DIAGNOSTICS ===");
+            lines.Add("=== AIOVERSEER v" + UpdateService.CurrentAppVersion + " DIAGNOSTICS ===");
             lines.Add("Language:                " + L.CurrentCode + " (setting: " + (_workingConfig.Language ?? "auto") + ")");
             lines.Add("Antigravity CLI (agy):   " + d.AgyCliPath);
             lines.Add("Claude CLI:              " + (string.IsNullOrEmpty(d.ClaudeCliPath) ? L.NotFound : d.ClaudeCliPath));
             lines.Add("Claude OAuth Creds:      " + (d.HasClaudeCredentials ? "Found" : "Not found") + " (" + (d.ClaudeCredentialsSource ?? QuotaService.GetClaudeCredentialsPath()) + ")");
+            lines.Add("Claude Desktop Usage:    " + (d.ClaudeDesktopUsageInfo ?? "Not found"));
             lines.Add("Claude Statusline:       " + (d.HasClaudeStatuslineBridge ? "Active" : "Inactive"));
             lines.Add("Claude Local Logs:       " + (d.HasClaudeLogs ? "Found" : "Not found"));
             lines.Add("Codex Auth JSON:         " + (d.HasCodexAuth ? "Found" : "Not found") + " (" + QuotaService.GetCodexAuthPath() + ")");
@@ -1913,13 +1946,14 @@ namespace AgentMute
             {
                 var g = pe.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                var rect = new RectangleF(0.5f, 0.5f, card.Width - 1f, card.Height - 1f);
-                using (var p = IconRenderer.CreateRoundedRect(rect, Si(10)))
                 using (var br = new SolidBrush(BgPanel))
-                using (var pen = new Pen(BorderSubtle, 1f))
                 {
-                    g.FillPath(br, p);
-                    g.DrawPath(pen, p);
+                    g.FillRectangle(br, 0, 0, card.Width, card.Height);
+                }
+                using (var topPen = new Pen(DividerHairline, 1f))
+                {
+                    g.DrawLine(topPen, 0, 0, card.Width, 0);
+                    g.DrawLine(topPen, 0, card.Height - 1, card.Width, card.Height - 1);
                 }
                 if (dividedRows > 1)
                 {
@@ -1929,7 +1963,7 @@ namespace AgentMute
                         for (int r = 1; r < dividedRows; r++)
                         {
                             float dy = (float)Math.Round(rowStep * r);
-                            g.DrawLine(dPen, Si(14), dy, card.Width - Si(14), dy);
+                            g.DrawLine(dPen, 0, dy, card.Width, dy);
                         }
                     }
                 }
@@ -1940,19 +1974,19 @@ namespace AgentMute
         private ModernToggleSwitch AddCardToggleRow(Panel card, int rowIndex, int rowHeight, string title, string subtitle)
         {
             int y = rowIndex * rowHeight;
-            int padX = Si(14);
-            int swW = Si(40);
+            int padX = Si(4);
+            int swW = Si(38);
             int textW = card.Width - padX * 2 - swW - Si(8);
 
             var lblTitle = new Label
             {
                 Text = title,
                 UseMnemonic = false,
-                Location = new Point(padX, y + Si(8)),
-                Size = new Size(textW, Si(18)),
+                Location = new Point(padX, y + Si(6)),
+                Size = new Size(textW, Si(20)),
                 BackColor = BgPanel,
                 ForeColor = TextLight,
-                Font = new Font("Segoe UI Semibold", 8.6f, FontStyle.Regular),
+                Font = ObsidianChrome.CreateUiFont(9.4f, true),
                 Cursor = Cursors.Hand
             };
             var lblSub = new Label
@@ -1960,10 +1994,10 @@ namespace AgentMute
                 Text = subtitle,
                 UseMnemonic = false,
                 Location = new Point(padX, y + Si(26)),
-                Size = new Size(textW, Si(16)),
+                Size = new Size(textW, Si(18)),
                 BackColor = BgPanel,
                 ForeColor = TextDim,
-                Font = new Font("Segoe UI", 7.6f, FontStyle.Regular),
+                Font = ObsidianChrome.CreateUiFont(8.5f, false),
                 Cursor = Cursors.Hand
             };
 
@@ -1974,8 +2008,8 @@ namespace AgentMute
                 Size = new Size(swW, Si(24)),
                 BackColor = BgPanel,
                 ForeColor = TextLight,
-                OnColor = Color.FromArgb(241, 245, 249),
-                OnKnobColor = Color.FromArgb(9, 11, 16),
+                OnColor = Accent,
+                OnKnobColor = Color.FromArgb(250, 250, 250),
                 SwitchOnRight = true,
                 DpiScale = _scale,
                 Font = Font
@@ -2012,7 +2046,7 @@ namespace AgentMute
                 Size = new Size(width, Si(14)),
                 BackColor = BgPanel,
                 ForeColor = TextDim,
-                Font = new Font("Segoe UI Semibold", 7.0f, FontStyle.Regular)
+                Font = ObsidianChrome.CreateUiFont(8.1f, true)
             });
         }
 
@@ -2025,7 +2059,7 @@ namespace AgentMute
                 Location = new Point(x, y),
                 Size = new Size(width, Si(16)),
                 ForeColor = TextDim,
-                Font = new Font("Segoe UI Semibold", 7.3f, FontStyle.Regular)
+                Font = ObsidianChrome.CreateUiFont(8.2f, true)
             });
         }
 
@@ -2038,8 +2072,8 @@ namespace AgentMute
                 Size = new Size(width, Si(24)),
                 BackColor = parent.BackColor == BgDark ? BgPanel : parent.BackColor,
                 ForeColor = textColor,
-                OnColor = Color.FromArgb(241, 245, 249),
-                OnKnobColor = Color.FromArgb(9, 11, 16),
+                OnColor = Accent,
+                OnKnobColor = Color.FromArgb(250, 250, 250),
                 DpiScale = _scale,
                 Font = Font
             };
@@ -2072,35 +2106,18 @@ namespace AgentMute
             };
         }
 
-        private ComboBox CreateDarkCombo(int x, int y, int w, string[] items)
+        private ObsidianDropdown CreateDarkCombo(int x, int y, int w, string[] items)
         {
-            var cb = new DarkComboBox
+            var dd = new ObsidianDropdown
             {
                 Location = new Point(x, y),
-                Size = new Size(w, Si(25)),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                DrawMode = DrawMode.OwnerDrawFixed,
-                ItemHeight = Si(19),
-                BackColor = BgInput,
-                ForeColor = TextLight,
-                FlatStyle = FlatStyle.Flat
+                Size = new Size(w, Si(27)),
+                BackdropColor = BgPanel,
+                DpiScale = _scale,
+                Font = new Font("Segoe UI", 8.5f)
             };
-            cb.Items.AddRange(items);
-            cb.DrawItem += delegate(object s, DrawItemEventArgs e)
-            {
-                if (e.Index < 0) return;
-                bool sel = (e.State & DrawItemState.Selected) == DrawItemState.Selected &&
-                           (e.State & DrawItemState.ComboBoxEdit) == 0;
-                Color bg = sel ? AccentSel : BgInput;
-                using (var br = new SolidBrush(bg))
-                {
-                    e.Graphics.FillRectangle(br, e.Bounds);
-                }
-                string txt = cb.Items[e.Index].ToString();
-                var textBounds = new Rectangle(e.Bounds.X + Si(4), e.Bounds.Y, Math.Max(10, e.Bounds.Width - Si(6)), e.Bounds.Height);
-                TextRenderer.DrawText(e.Graphics, txt, cb.Font, textBounds, TextLight, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-            };
-            return cb;
+            dd.SetItems(items);
+            return dd;
         }
 
         private class DarkComboBox : ComboBox
@@ -2117,7 +2134,7 @@ namespace AgentMute
                         g.SmoothingMode = SmoothingMode.AntiAlias;
                         int btnW = SystemInformation.VerticalScrollBarWidth + 2;
                         var arrowRect = new Rectangle(Width - btnW - 1, 1, btnW, Height - 2);
-                        using (var bg = new SolidBrush(Color.FromArgb(18, 22, 31)))
+                        using (var bg = new SolidBrush(Color.FromArgb(20, 20, 24)))
                         using (var sep = new Pen(BorderSubtle, 1f))
                         using (var border = new Pen(BorderSubtle, 1f))
                         using (var chevPen = new Pen(TextSub, 1.5f))
@@ -2173,7 +2190,7 @@ namespace AgentMute
             {
                 var g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
                 Color parentBg = CornerBackdrop.A > 0 ? CornerBackdrop : (Parent != null ? Parent.BackColor : BgDark);
                 g.Clear(parentBg);
@@ -2192,8 +2209,6 @@ namespace AgentMute
                 var rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
                 using (var p = IconRenderer.CreateRoundedRect(rect, CornerRadius))
                 using (var br = new SolidBrush(fill))
-                using (var fgBr = new SolidBrush(Enabled ? ForeColor : TextDim))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
                 {
                     g.FillPath(br, p);
                     Color bCol = Enabled ? BorderColor : BorderSubtle;
@@ -2204,8 +2219,9 @@ namespace AgentMute
                             g.DrawPath(pen, p);
                         }
                     }
-                    g.DrawString(Text, Font, fgBr, rect, sf);
                 }
+                ObsidianChrome.DrawCrispText(g, Text, Font, rect, Enabled ? ForeColor : TextDim,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
         }
 
@@ -2219,7 +2235,7 @@ namespace AgentMute
                 ForeColor = fg,
                 BorderColor = border,
                 CornerRadius = Si(7),
-                Font = new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", 8.4f, FontStyle.Regular)
+                Font = ObsidianChrome.CreateUiFont(9.0f, semibold)
             };
         }
 

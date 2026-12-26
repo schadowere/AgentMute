@@ -8,8 +8,8 @@ $assetsDir = Join-Path $root 'assets'
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
 
-# 1. Generate crisp 32-bit RGBA app icon (.ico with embedded PNGs)
-$icoPath = Join-Path $assetsDir 'AgentMute.ico'
+# 1. Generate crisp 32-bit RGBA AIOverseer "Watchtower Arc" Pure Platinum icon (.ico with embedded PNGs)
+$icoPath = Join-Path $assetsDir 'AIOverseer.ico'
 Add-Type -AssemblyName System.Drawing
 
 function New-AppIconPngBytes([int]$size) {
@@ -32,10 +32,17 @@ function New-AppIconPngBytes([int]$size) {
     $path.AddArc($pad, $pad + $w - $d, $d, $d, 90, 90)
     $path.CloseFigure()
 
-    # Obsidian Equalizer squircle (#0D1017) + crisp specular hairline rim
-    $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 13, 16, 23))
+    # Carbon Obsidian squircle (#141418 -> #09090B)
+    $sqRect = New-Object System.Drawing.RectangleF($pad, $pad, $w, $w)
+    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        $sqRect,
+        [System.Drawing.Color]::FromArgb(255, 20, 20, 24),
+        [System.Drawing.Color]::FromArgb(255, 9, 9, 11),
+        45.0
+    )
     $g.FillPath($bgBrush, $path)
 
+    # Specular hairline rim
     $rimPad = 2.75 * $u
     $rimW = $size - ($rimPad * 2.0)
     $rimR = 14.25 * $u
@@ -47,35 +54,44 @@ function New-AppIconPngBytes([int]$size) {
     $rimPath.AddArc($rimPad, $rimPad + $rimW - $rimD, $rimD, $rimD, 90, 90)
     $rimPath.CloseFigure()
 
-    $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(42, 255, 255, 255), [float]([Math]::Max(1.0, 1.5 * $u)))
+    $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(44, 255, 255, 255), [float]([Math]::Max(1.0, 1.5 * $u)))
     $g.DrawPath($rimPen, $rimPath)
 
-    # 3 crisp vertical AI brand equalizer bars (Claude #E07A5F, Antigravity #5B8DEF, Codex #10A37F)
-    $bars = @(
-        @{ X = 14.0; Y = 23.0; W = 9.0; H = 25.0; C = [System.Drawing.Color]::FromArgb(255, 224, 122, 95) },
-        @{ X = 27.5; Y = 15.0; W = 9.0; H = 33.0; C = [System.Drawing.Color]::FromArgb(255, 91, 141, 239) },
-        @{ X = 41.0; Y = 27.0; W = 9.0; H = 21.0; C = [System.Drawing.Color]::FromArgb(255, 16, 163, 127) }
-    )
-    foreach ($b in $bars) {
-        $bx = $b.X * $u; $by = $b.Y * $u; $bw = $b.W * $u; $bh = $b.H * $u
-        $br = [Math]::Min($bw, $bh) / 2.0
-        $bd = $br * 2.0
-        $bp = New-Object System.Drawing.Drawing2D.GraphicsPath
-        $bp.AddArc($bx, $by, $bd, $bd, 180, 90)
-        $bp.AddArc($bx + $bw - $bd, $by, $bd, $bd, 270, 90)
-        $bp.AddArc($bx + $bw - $bd, $by + $bh - $bd, $bd, $bd, 0, 90)
-        $bp.AddArc($bx, $by + $bh - $bd, $bd, $bd, 90, 90)
-        $bp.CloseFigure()
-        $bBrush = New-Object System.Drawing.SolidBrush($b.C)
-        $g.FillPath($bBrush, $bp)
-        $bBrush.Dispose(); $bp.Dispose()
-    }
+    $cx = 32.0 * $u
+    $cyOut = 34.5 * $u
+    $cyIn = 35.0 * $u
+    $rOut = 19.5 * $u
+    $rIn = 12.5 * $u
+
+    # Outer Watchtower horizon dome arc (Pure Platinum #FAFAFA)
+    $outerPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 250, 250, 250), [float]([Math]::Max(1.4, 3.5 * $u)))
+    $outerPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $outerPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawArc($outerPen, [float]($cx - $rOut), [float]($cyOut - $rOut), [float]($rOut * 2.0), [float]($rOut * 2.0), 180.0, 180.0)
+
+    # Inner secondary telemetry arc (Titanium #8E8E98)
+    $innerPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(225, 142, 142, 152), [float]([Math]::Max(1.1, 2.3 * $u)))
+    $innerPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $innerPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawArc($innerPen, [float]($cx - $rIn), [float]($cyIn - $rIn), [float]($rIn * 2.0), [float]($rIn * 2.0), 180.0, 180.0)
+
+    # Focal beacon core (Pure Platinum)
+    $coreR = 4.6 * $u
+    $coreBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 250, 250, 250))
+    $g.FillEllipse($coreBrush, [float]($cx - $coreR), [float]($cyIn - $coreR), [float]($coreR * 2.0), [float]($coreR * 2.0))
+
+    # Minimal horizon baseline
+    $basePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(165, 142, 142, 152), [float]([Math]::Max(1.1, 2.4 * $u)))
+    $basePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $basePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawLine($basePen, [float](16.0 * $u), [float](45.5 * $u), [float](48.0 * $u), [float](45.5 * $u))
 
     $ms = New-Object System.IO.MemoryStream
     $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $bytes = $ms.ToArray()
 
-    $ms.Dispose(); $rimPen.Dispose(); $rimPath.Dispose(); $bgBrush.Dispose(); $path.Dispose(); $g.Dispose(); $bmp.Dispose()
+    $ms.Dispose(); $basePen.Dispose(); $coreBrush.Dispose(); $innerPen.Dispose(); $outerPen.Dispose()
+    $rimPen.Dispose(); $rimPath.Dispose(); $bgBrush.Dispose(); $path.Dispose(); $g.Dispose(); $bmp.Dispose()
     return ,$bytes
 }
 
@@ -114,8 +130,8 @@ if (-not (Test-Path $csc)) {
     throw "C# compiler not found at $csc"
 }
 
-$outExe = Join-Path $distDir 'AgentMute.exe'
-$prevExe = Join-Path $distDir 'AgentMute.prev.exe'
+$outExe = Join-Path $distDir 'AIOverseer.exe'
+$prevExe = Join-Path $distDir 'AIOverseer.prev.exe'
 if (Test-Path $prevExe) {
     try { Remove-Item $prevExe -Force -ErrorAction SilentlyContinue } catch {}
 }
@@ -124,7 +140,7 @@ if (Test-Path $outExe) {
         $fsTest = [System.IO.File]::Open($outExe, 'Open', 'ReadWrite', 'None')
         $fsTest.Close()
     } catch {
-        Write-Host "AgentMute.exe is currently running — moving locked image to AgentMute.prev.exe..."
+        Write-Host "AIOverseer.exe is currently running — moving locked image to AIOverseer.prev.exe..."
         Move-Item -Path $outExe -Destination $prevExe -Force
     }
 }
@@ -145,10 +161,11 @@ $cscArgs = @(
     '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll',
     '/reference:System.Net.Http.dll',
+    '/reference:System.Security.dll',
     '/reference:System.Web.Extensions.dll'
 ) + $csFiles
 
-Write-Host "Compiling AgentMute.exe..."
+Write-Host "Compiling AIOverseer.exe..."
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Compilation failed with exit code $LASTEXITCODE"
@@ -157,10 +174,11 @@ if ($LASTEXITCODE -ne 0) {
 $info = Get-Item $outExe
 Write-Host ("Built successfully: {0} ({1:N1} KB)" -f $info.FullName, ($info.Length / 1KB))
 
-# 3. Optional Authenticode code signing via $env:AGENTMUTE_SIGN_CMD (e.g. Azure Trusted Signing / signtool)
-if (-not [string]::IsNullOrWhiteSpace($env:AGENTMUTE_SIGN_CMD)) {
-    Write-Host "Signing AgentMute.exe..."
-    $signCmd = $env:AGENTMUTE_SIGN_CMD.Replace('$f', "`"$outExe`"")
+# 3. Optional Authenticode code signing via $env:AIOVERSEER_SIGN_CMD (or legacy AGENTMUTE_SIGN_CMD)
+$signEnv = if (-not [string]::IsNullOrWhiteSpace($env:AIOVERSEER_SIGN_CMD)) { $env:AIOVERSEER_SIGN_CMD } else { $env:AGENTMUTE_SIGN_CMD }
+if (-not [string]::IsNullOrWhiteSpace($signEnv)) {
+    Write-Host "Signing AIOverseer.exe..."
+    $signCmd = $signEnv.Replace('$f', "`"$outExe`"")
     cmd.exe /c $signCmd
     if ($LASTEXITCODE -ne 0) { throw "Code signing failed with exit code $LASTEXITCODE" }
 }
@@ -168,5 +186,5 @@ if (-not [string]::IsNullOrWhiteSpace($env:AGENTMUTE_SIGN_CMD)) {
 # 4. Generate release SHA-256 checksum manifest
 $hash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLowerInvariant()
 $sumPath = Join-Path $distDir 'SHA256SUMS.txt'
-Set-Content -Path $sumPath -Value ("{0}  AgentMute.exe" -f $hash) -Encoding ASCII
+Set-Content -Path $sumPath -Value ("{0}  AIOverseer.exe" -f $hash) -Encoding ASCII
 Write-Host ("SHA-256: {0} (saved to SHA256SUMS.txt)" -f $hash)

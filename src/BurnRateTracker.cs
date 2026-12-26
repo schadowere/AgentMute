@@ -187,6 +187,7 @@ namespace AgentMute
             int eligibleCount = 0;
             string bestId = "";
             string bestName = "";
+            string lowestId = "";
             double bestRem = double.MinValue;
             double lowestRem = double.MaxValue;
 
@@ -239,6 +240,7 @@ namespace AgentMute
                 if (rem < lowestRem)
                 {
                     lowestRem = rem;
+                    lowestId = id;
                 }
             }
 
@@ -246,6 +248,7 @@ namespace AgentMute
             {
                 rec.BestAppId = bestId;
                 rec.BestAppName = bestName;
+                rec.LowestAppId = lowestId;
                 rec.BestRemainingPercent = bestRem;
             }
 

@@ -27,12 +27,14 @@ namespace AgentMute
 
         private readonly NotifyIcon _mainTrayIcon;
         private readonly ContextMenuStrip _mainMenu;
+        private readonly ContextMenuModalGuard _mainMenuGuard;
         private readonly Dictionary<string, NotifyIcon> _perAppIcons = new Dictionary<string, NotifyIcon>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ContextMenuStrip> _perAppMenus = new Dictionary<string, ContextMenuStrip>(StringComparer.OrdinalIgnoreCase);
 
         private readonly System.Windows.Forms.Timer _uiAudioTimer;
         private readonly System.Windows.Forms.Timer _quotaTimer;
         private readonly System.Windows.Forms.Timer _wasapiDebounceTimer;
+        private readonly System.Windows.Forms.Timer _syncTimer;
 
         private readonly EventWaitHandle _wakeEvent;
         private RegisteredWaitHandle _wakeRegistration;
@@ -44,11 +46,19 @@ namespace AgentMute
         private CallFocusSnapshot _callSnapshot = new CallFocusSnapshot();
         private SmartRecommendation _recommendation;
         private UpdateCheckResult _updateResult;
+        private SyncCapsule _latestIncomingSync;
+        private int _incomingSyncCount;
+        private int _syncPollInFlight;
+        private string _lastAnnouncedSyncId = "";
         private List<FlyoutForm.OtherAudioAppRow> _otherApps = new List<FlyoutForm.OtherAudioAppRow>();
 
         private readonly HashSet<string> _callAutoMutedAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _wasInCall;
         private int _lastActivityPollTick;
+        private bool _claudeWatchInitialized;
+        private DateTime _lastClaudeBridgeWriteUtc = DateTime.MinValue;
+        private DateTime _lastClaudeCredWriteUtc = DateTime.MinValue;
+        private DateTime _lastClaudeDesktopUsageWriteUtc = DateTime.MinValue;
 
         private int _audioRefreshInFlight;
         private int _wasapiBurstPending;
@@ -59,6 +69,7 @@ namespace AgentMute
         private bool _hotkeyConflict;
         private bool _settingsOpen;
         private bool _onboardingOpen;
+        private bool _handoffOpen;
         private volatile bool _exiting;
 
         private string _lastMainIconKey = "";
@@ -74,6 +85,7 @@ namespace AgentMute
             {
                 ConfigManager.SetStartupEnabled(true, Application.ExecutablePath);
             }
+            Task.Run(delegate { QuotaService.MigrateClaudeStatuslineHookIfNeeded(Application.ExecutablePath); });
             _audio = new CoreAudioService();
             _callFocus = new CallFocusService();
             _activity = new AgentActivityService();
@@ -106,12 +118,13 @@ namespace AgentMute
             _mainMenu = new ContextMenuStrip();
             _mainMenu.Renderer = _menuRenderer;
             _mainMenu.Opening += OnMainContextMenuOpening;
+            _mainMenuGuard = ContextMenuModalGuard.Attach(_mainMenu);
             _taskbarStrip.SetStripContextMenu(_mainMenu);
             _taskbarStrip.ExplorerRestarted += OnExplorerRestarted;
 
             _mainTrayIcon = new NotifyIcon();
             _mainTrayIcon.Icon = IconRenderer.CreateMainTrayIcon(0, _config.Apps.Count, false);
-            _mainTrayIcon.Text = "AgentMute";
+            _mainTrayIcon.Text = "AIOverseer";
             _mainTrayIcon.ContextMenuStrip = _mainMenu;
             _mainTrayIcon.MouseClick += OnMainTrayClick;
             _mainTrayIcon.Visible = true;
@@ -149,6 +162,11 @@ namespace AgentMute
             _quotaTimer.Tick += delegate { TriggerQuotaRefresh(false); };
             _quotaTimer.Start();
 
+            _syncTimer = new System.Windows.Forms.Timer();
+            _syncTimer.Interval = ComputeSyncTimerIntervalMs(_config.SyncPollMinutes);
+            _syncTimer.Tick += delegate { TriggerBackgroundSyncPoll(true); };
+            _syncTimer.Start();
+
             // Single-instance wake signal: second launch opens Flyout immediately!
             if (_wakeEvent != null)
             {
@@ -178,6 +196,7 @@ namespace AgentMute
             TriggerBackgroundAudioRefresh();
             TriggerQuotaRefresh(false);
             TriggerBackgroundUpdateCheck(false);
+            TriggerBackgroundSyncPoll(true);
 
             // First-run 10-second guided Provider Check (run diagnostics off UI thread so WSL2 never freezes startup!)
             if (!_config.FirstRunCompleted && !startedMinimized)
@@ -244,7 +263,7 @@ namespace AgentMute
             if (_flyout.Visible && !_settingsOpen)
             {
                 _flyout.UpdateData(_config, _audioStates, _quotas, _otherApps, _isRefreshingQuota, _lastQuotaRefreshLocal, _hotkeyConflict,
-                    _activities, _burnMetrics, _callSnapshot, _recommendation, _updateResult);
+                    _activities, _burnMetrics, _callSnapshot, _recommendation, _updateResult, _latestIncomingSync, _incomingSyncCount);
             }
         }
 
@@ -354,6 +373,77 @@ namespace AgentMute
             return clamped * 60 * 1000;
         }
 
+        private static int ComputeSyncTimerIntervalMs(int minutes)
+        {
+            int clamped = Math.Max(1, Math.Min(120, minutes));
+            return clamped * 60 * 1000;
+        }
+
+        private void TriggerBackgroundSyncPoll(bool fetchRemote)
+        {
+            if (_exiting || _config == null) return;
+            if (string.Equals(_config.SyncMode, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_latestIncomingSync != null || _incomingSyncCount != 0)
+                {
+                    _latestIncomingSync = null;
+                    _incomingSyncCount = 0;
+                    PushUiUpdate();
+                }
+                return;
+            }
+            if (Interlocked.CompareExchange(ref _syncPollInFlight, 1, 0) != 0) return;
+
+            var cfgCopy = _config.DeepClone();
+            Task.Run(delegate
+            {
+                try
+                {
+                    string pass = SyncCapsuleService.LoadSavedPassphrase();
+                    var list = SyncCapsuleService.PullInboxCapsulesAsync(cfgCopy, pass, fetchRemote, null).GetAwaiter().GetResult();
+                    var localState = SyncCapsuleService.LoadLocalState();
+                    var incoming = (list ?? new List<SyncCapsule>()).Where(delegate(SyncCapsule c)
+                    {
+                        return c != null && !c.IsFromCurrentMachine && !SyncCapsuleService.IsCapsuleDismissed(localState, c.CapsuleId);
+                    }).ToList();
+
+                    SyncCapsule newest = incoming.Count > 0 ? incoming[0] : null;
+                    int count = incoming.Count;
+
+                    BeginOnUi(delegate
+                    {
+                        if (_exiting) return;
+                        _latestIncomingSync = newest;
+                        _incomingSyncCount = count;
+                        PushUiUpdate();
+
+                        if (newest != null && !string.Equals(_lastAnnouncedSyncId, newest.CapsuleId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _lastAnnouncedSyncId = newest.CapsuleId;
+                            if (fetchRemote)
+                            {
+                                try
+                                {
+                                    _mainTrayIcon.ShowBalloonTip(
+                                        3600,
+                                        L.F("Project Sync ready: {0}", "Project-Sync bereit: {0}", newest.ProjectName ?? "Project"),
+                                        L.F("Synced from {0} ({1}) — open AIOverseer Inbox to resume.", "Von {0} ({1}) — öffne die AIOverseer-Inbox zum Fortsetzen.",
+                                            newest.SourceMachine ?? "PC", newest.SourceDisplayName ?? "AI"),
+                                        ToolTipIcon.Info);
+                                }
+                                catch { }
+                            }
+                        }
+                    });
+                }
+                catch { }
+                finally
+                {
+                    Interlocked.Exchange(ref _syncPollInFlight, 0);
+                }
+            });
+        }
+
         private void BeginOnUi(Action action)
         {
             if (_exiting || action == null) return;
@@ -423,6 +513,50 @@ namespace AgentMute
                         return;
                     }
 
+                    // Instantly react when Claude Code writes a Statusline update, rotates .credentials.json,
+                    // or Claude Desktop updates plan-usage-history.json (including first-time file creation!)
+                    bool claudeFilesUpdated = false;
+                    try
+                    {
+                        string bridgePath = QuotaService.GetClaudeStatuslineBridgePath();
+                        DateTime bw = System.IO.File.Exists(bridgePath) ? System.IO.File.GetLastWriteTimeUtc(bridgePath) : DateTime.MinValue;
+
+                        string credPath = QuotaService.GetClaudeCredentialsPath();
+                        DateTime cw = System.IO.File.Exists(credPath) ? System.IO.File.GetLastWriteTimeUtc(credPath) : DateTime.MinValue;
+
+                        string desktopUsagePath = QuotaService.FindClaudeDesktopPlanUsagePath();
+                        DateTime dw = (!string.IsNullOrEmpty(desktopUsagePath) && System.IO.File.Exists(desktopUsagePath))
+                            ? System.IO.File.GetLastWriteTimeUtc(desktopUsagePath)
+                            : DateTime.MinValue;
+
+                        if (!_claudeWatchInitialized)
+                        {
+                            _lastClaudeBridgeWriteUtc = bw;
+                            _lastClaudeCredWriteUtc = cw;
+                            _lastClaudeDesktopUsageWriteUtc = dw;
+                            _claudeWatchInitialized = true;
+                        }
+                        else
+                        {
+                            if (bw > _lastClaudeBridgeWriteUtc)
+                            {
+                                _lastClaudeBridgeWriteUtc = bw;
+                                claudeFilesUpdated = true;
+                            }
+                            if (cw > _lastClaudeCredWriteUtc)
+                            {
+                                _lastClaudeCredWriteUtc = cw;
+                                claudeFilesUpdated = true;
+                            }
+                            if (dw > _lastClaudeDesktopUsageWriteUtc)
+                            {
+                                _lastClaudeDesktopUsageWriteUtc = dw;
+                                claudeFilesUpdated = true;
+                            }
+                        }
+                    }
+                    catch { }
+
                     BeginOnUi(delegate
                     {
                         if (_exiting) return;
@@ -435,6 +569,7 @@ namespace AgentMute
                         HandleCallAutoMuteTransition(callSnap);
                         UpdateTrayIcons();
                         PushUiUpdate();
+                        if (claudeFilesUpdated) TriggerQuotaRefresh(true);
                     });
                 }
                 catch
@@ -674,7 +809,7 @@ namespace AgentMute
                 parts.Add(string.Format("{0}:{1}{2}", app.ShortBadge, m ? "X" : "ON", qStr));
             }
             string suffix = _config.Apps.Count > 3 ? string.Format(" (+{0})", _config.Apps.Count - 3) : "";
-            return "AgentMute · " + string.Join(" | ", parts) + suffix;
+            return "AIOverseer · " + string.Join(" | ", parts) + suffix;
         }
 
         private string BuildPerAppTooltip(TrackedAppProfile app, bool muted)
@@ -695,7 +830,7 @@ namespace AgentMute
 
         private static string TruncateNotifyText(string text)
         {
-            return TextHelpers.TruncateSafe(string.IsNullOrEmpty(text) ? "AgentMute" : text, 63, "…");
+            return TextHelpers.TruncateSafe(string.IsNullOrEmpty(text) ? "AIOverseer" : text, 63, "…");
         }
 
         private void SyncPerAppTrayIcons()
@@ -718,6 +853,7 @@ namespace AgentMute
                 var menu = new ContextMenuStrip();
                 menu.Renderer = _menuRenderer;
                 menu.Opening += delegate { PopulatePerAppContextMenu(menu, capturedId); };
+                ContextMenuModalGuard.Attach(menu);
 
                 var ni = new NotifyIcon();
                 ni.Icon = IconRenderer.CreatePerAppTrayIcon(app.ShortBadge, app.AccentHex, app.DesiredMuted, false);
@@ -783,6 +919,14 @@ namespace AgentMute
             openFlyoutItem.Click += delegate { ShowFlyoutDirect(); };
             menu.Items.Add(openFlyoutItem);
 
+            var freshChatItem = new ToolStripMenuItem(L.F("↻ Fresh Chat in {0} (Cold Reset)...", "↻ Neuer Chat in {0} (Cold Reset)...", app.DisplayName));
+            freshChatItem.Click += delegate { OpenHandoffDialog(appId, appId); };
+            menu.Items.Add(freshChatItem);
+
+            var handoffAppItem = new ToolStripMenuItem(L.F("⇄ Handoff {0} to another AI...", "⇄ {0} an andere AI übergeben...", app.DisplayName));
+            handoffAppItem.Click += delegate { OpenHandoffDialog(appId, null); };
+            menu.Items.Add(handoffAppItem);
+
             if (!string.IsNullOrWhiteSpace(app.DashboardUrl))
             {
                 var dashItem = new ToolStripMenuItem(L.T("Open Usage Dashboard", "Usage-Dashboard öffnen"));
@@ -844,7 +988,7 @@ namespace AgentMute
             _taskbarStrip.HideHoverPopup();
             TriggerBackgroundAudioRefresh();
             _flyout.UpdateData(_config, _audioStates, _quotas, _otherApps, _isRefreshingQuota, _lastQuotaRefreshLocal, _hotkeyConflict,
-                _activities, _burnMetrics, _callSnapshot, _recommendation, _updateResult);
+                _activities, _burnMetrics, _callSnapshot, _recommendation, _updateResult, _latestIncomingSync, _incomingSyncCount);
             _flyout.ShowNearTaskbar();
         }
 
@@ -856,6 +1000,24 @@ namespace AgentMute
             openItem.Font = _boldMenuFont;
             openItem.Click += delegate { ShowFlyoutDirect(); };
             _mainMenu.Items.Add(openItem);
+
+            string hoMenuText = _incomingSyncCount > 0
+                ? L.F("↓ Sync Inbox ({0} new) & AI Handoff...", "↓ Sync-Inbox ({0} neu) & AI-Handoff...", _incomingSyncCount)
+                : L.T("⇄ AI Handoff & Project Sync...", "⇄ AI-Handoff & Project-Sync...");
+            var handoffItem = new ToolStripMenuItem(hoMenuText);
+            handoffItem.Click += delegate
+            {
+                OpenHandoffDialog(null, null, _incomingSyncCount > 0 ? 1 : 0, _latestIncomingSync != null ? _latestIncomingSync.CapsuleId : null);
+            };
+            _mainMenu.Items.Add(handoffItem);
+
+            string freshDefaultId = PickMostActiveTrackedAppId();
+            var freshMenu = new ToolStripMenuItem(L.T("↻ Fresh Chat (Cold Reset)...", "↻ Neuer Chat (Cold Reset)..."));
+            freshMenu.Click += delegate
+            {
+                OpenHandoffDialog(freshDefaultId, freshDefaultId, 0, null);
+            };
+            _mainMenu.Items.Add(freshMenu);
             _mainMenu.Items.Add(new ToolStripSeparator());
 
             foreach (var app in _config.Apps)
@@ -983,6 +1145,147 @@ namespace AgentMute
             }
             PushUiUpdate();
             return ok;
+        }
+
+        public void OpenHandoffDialog(string sourceAppId, string preferredTargetAppId)
+        {
+            OpenHandoffDialog(sourceAppId, preferredTargetAppId, 0, null);
+        }
+
+        private string PickMostActiveTrackedAppId()
+        {
+            if (_config == null || _config.Apps == null || _config.Apps.Count == 0) return null;
+            foreach (var app in _config.Apps)
+            {
+                AgentActivityInfo act;
+                if (_activities.TryGetValue(app.Id, out act) && act != null &&
+                    (act.State == AgentActivityState.Working || act.State == AgentActivityState.DoneWaiting))
+                {
+                    return app.Id;
+                }
+            }
+            return _config.Apps[0].Id;
+        }
+
+        public void OpenHandoffDialog(string sourceAppId, string preferredTargetAppId, int initialTabIndex, string preselectCapsuleId)
+        {
+            if (_handoffOpen || _settingsOpen || _onboardingOpen || _exiting) return;
+            _handoffOpen = true;
+            _flyout.SuppressDeactivate = true;
+            _taskbarStrip.HideHoverPopup();
+
+            string copiedSrc = null;
+            string copiedDst = null;
+            bool isFreshReset = false;
+            bool handedOff = false;
+
+            try
+            {
+                using (var dlg = new HandoffForm(
+                    _config,
+                    _quotas,
+                    sourceAppId,
+                    preferredTargetAppId,
+                    initialTabIndex,
+                    preselectCapsuleId,
+                    FocusOrLaunchTargetApp,
+                    delegate(AppConfig updated)
+                    {
+                        ConfigManager.Save(_config);
+                        _syncTimer.Interval = ComputeSyncTimerIntervalMs(_config.SyncPollMinutes);
+                    },
+                    delegate
+                    {
+                        TriggerBackgroundSyncPoll(false);
+                    }))
+                {
+                    if (dlg.ShowDialog() == DialogResult.OK && !_exiting)
+                    {
+                        handedOff = true;
+                        copiedSrc = dlg.SelectedSourceName;
+                        copiedDst = dlg.SelectedTargetName;
+                        isFreshReset = dlg.IsFreshChatReset;
+                    }
+                }
+            }
+            finally
+            {
+                _handoffOpen = false;
+                _flyout.SuppressDeactivate = false;
+                PushUiUpdate();
+            }
+
+            if (handedOff && !_exiting)
+            {
+                if (_flyout.Visible) _flyout.Hide();
+                try
+                {
+                    string toastTitle = isFreshReset
+                        ? L.F("Fresh Chat ready ({0})", "Neuer Chat bereit ({0})", copiedDst ?? "AI")
+                        : L.F("Handoff ready ({0} → {1})", "Handoff bereit ({0} → {1})", copiedSrc ?? "Source", copiedDst ?? "Target");
+                    string toastBody = isFreshReset
+                        ? L.T("Compact Cold-Reset prompt copied — open a new chat & press Ctrl+V.", "Kompakter Cold-Reset-Prompt kopiert — neuen Chat öffnen & Strg+V drücken.")
+                        : L.T("Handoff prompt copied to clipboard — press Ctrl+V in a new chat.", "Handoff-Prompt kopiert — einfach Strg+V im neuen Chat drücken.");
+                    _mainTrayIcon.ShowBalloonTip(3200, toastTitle, toastBody, ToolTipIcon.Info);
+                }
+                catch { }
+            }
+        }
+
+        public void FocusOrLaunchTargetApp(string appId, string workspacePath, bool openFolderInIde)
+        {
+            var app = FindApp(appId);
+            if (app == null) return;
+
+            // For IDE targets (Antigravity / Cursor / VS Code / Windsurf), optionally open the project folder directly
+            if (openFolderInIde && HandoffForm.IsIdeTarget(app) &&
+                !string.IsNullOrWhiteSpace(workspacePath) && System.IO.Directory.Exists(workspacePath))
+            {
+                string ideExe = BrandIcons.FindInstalledExeForProfile(app);
+                if (!string.IsNullOrEmpty(ideExe) &&
+                    ideExe.IndexOf(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(ideExe, "\"" + workspacePath.Trim().Trim('"') + "\"")
+                        {
+                            UseShellExecute = true
+                        });
+                        return;
+                    }
+                    catch { }
+                }
+            }
+
+            // 1. Focus existing running window first (instant!)
+            if (FocusAppWindow(appId)) return;
+
+            // 2. Launch desktop exe if installed outside MSIX WindowsApps
+            string exe = BrandIcons.FindInstalledExeForProfile(app);
+            if (!string.IsNullOrEmpty(exe) &&
+                exe.IndexOf(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+                    return;
+                }
+                catch { }
+            }
+
+            // 3. Launch MSIX Store/Desktop app cleanly via shell:AppsFolder\<AUMID>
+            string aumid = BrandIcons.FindMsixAppUserModelId(app);
+            if (!string.IsNullOrEmpty(aumid))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + aumid)
+                    {
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
+            }
         }
 
         public void ToggleAppMute(string appId)
@@ -1218,6 +1521,32 @@ namespace AgentMute
             }
         }
 
+        public void LaunchClaudeReAuth()
+        {
+            if (QuotaService.LaunchClaudeAuthLogin())
+            {
+                if (_flyout.Visible && !IsPinnedHint()) _flyout.Hide();
+                try
+                {
+                    _mainTrayIcon.ShowBalloonTip(
+                        3500,
+                        L.T("Claude login opened", "Claude-Login geöffnet"),
+                        L.T("Approve login in your browser — live % will restore automatically in 2 seconds.", "Kurz im Browser bestätigen — deine Live-% erscheinen in 2 Sekunden automatisch."),
+                        ToolTipIcon.Info);
+                }
+                catch { }
+            }
+            else
+            {
+                OpenAppDashboard("claude");
+            }
+        }
+
+        private bool IsPinnedHint()
+        {
+            return false;
+        }
+
         public async void TriggerQuotaRefresh(bool force)
         {
             if (_exiting) return;
@@ -1419,6 +1748,8 @@ namespace AgentMute
             _quotaTimer.Dispose();
             _wasapiDebounceTimer.Stop();
             _wasapiDebounceTimer.Dispose();
+            _syncTimer.Stop();
+            _syncTimer.Dispose();
 
             _hotkeys.Dispose();
             _callFocus.Dispose();
@@ -1428,6 +1759,7 @@ namespace AgentMute
             if (_mainTrayIcon.Icon != null) _mainTrayIcon.Icon.Dispose();
             _mainTrayIcon.Dispose();
 
+            if (_mainMenuGuard != null) _mainMenuGuard.Dispose();
             ClearAndDisposeMenuItems(_mainMenu);
             _mainMenu.Dispose();
 

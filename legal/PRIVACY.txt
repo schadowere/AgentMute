@@ -1,45 +1,58 @@
-AGENTMUTE — PRIVACY NOTICE (GDPR / DSGVO ART. 13)
-Version 1.0 · Zero Telemetry · 100% Local-First
+AIOVERSEER — PRIVACY NOTICE (GDPR / DSGVO ART. 13)
+Version 1.2 · Zero Telemetry · 100% Local-First
 
 ENGLISH
 =======
-AgentMute collects ZERO telemetry, ZERO analytics, ZERO crash uploads, and
+AIOverseer collects ZERO telemetry, ZERO analytics, ZERO crash uploads, and
 transmits ZERO personal data to the developer.
 
-What AgentMute inspects locally on your PC (never sent to us):
+What AIOverseer inspects locally on your PC (never sent to us):
 1. Windows Audio & Microphone Sessions (WASAPI):
    Reads active render/capture session process names and audio peak levels to
    provide 1-click muting, volume control, and Call Auto-Mute.
 2. Window Titles & Process Metadata:
    Inspects local process names and window titles strictly in memory to match
    apps, focus windows on click, detect browser calls (Meet/Teams/Zoom), and
-   show local working/done badges. Never logged or transmitted.
-3. Local Session Files (Optional):
-   Reads local log/config files under %USERPROFILE%\.claude and
-   %USERPROFILE%\.codex to display local usage summaries and activity status.
+   show local working/done indicators. Never logged or transmitted.
+3. Local Session & Git Metadata (Handoff / Fresh Chat):
+   Reads local session logs under %USERPROFILE%\.claude, %USERPROFILE%\.codex,
+   and %USERPROFILE%\.gemini\antigravity\brain plus local Git status strictly
+   on demand to build Handoff / Cold-Reset prompts. Common API keys and tokens
+   are automatically redacted before copying or syncing.
 4. Optional Cloud Quota Sync (Opt-In):
    ONLY when you explicitly enable "Live cloud quota sync" in Onboarding or
    Settings:
    - Reads your existing local CLI token file (e.g. ~/.claude/.credentials.json
      or ~/.codex/auth.json) and queries the vendor's official endpoint directly
-     from your PC, or invokes the official local `agy` CLI.
-   - Tokens are NEVER written to AgentMute's own config/cache files and NEVER
-     sent to any AgentMute server.
-5. Update Check:
+     from your PC, invokes the official local `agy` CLI, or reads local Claude
+     Desktop plan-usage history.
+   - Tokens are NEVER written to AIOverseer's own config/cache files and NEVER
+     sent to any developer server.
+5. Optional Cross-PC Project Sync (Opt-In, Zero Developer Servers):
+   ONLY when you explicitly configure a Private Git Repository or Sync Folder:
+   - Packs selected chat context and optional Git WIP diffs (strictly excluding
+     .env, private keys, credentials, node_modules, and binaries) into portable
+     .amhandoff capsules stored exclusively in your own Git repo or sync folder.
+   - Supports optional AES-256-CBC + HMAC-SHA256 encryption with passphrases
+     protected locally via Windows DPAPI (%LOCALAPPDATA%\AIOverseer\).
+6. Update Check:
    Periodically checks GitHub Releases (api.github.com/repos/schadowere/AgentMute/releases/latest)
    for newer version tags. No device identifiers or user data are sent.
-6. Local Storage:
+7. Local Storage:
    All settings and cached percentages are stored locally under:
-   %APPDATA%\AgentMute\ (delete this folder at any time to erase all data).
+   %APPDATA%\AIOverseer\ (delete this folder at any time to erase all data).
 
 -------------------------------------------------------------------------------
 
 DEUTSCH (DATENSCHUTZHINWEIS)
 ============================
-AgentMute erhebt NULL Telemetrie, NULL Analytics und sendet KEINE Daten an den
-Entwickler. Alle Audio-, Mikrofon-, Fenster- und Log-Auswertungen finden
+AIOverseer erhebt NULL Telemetrie, NULL Analytics und sendet KEINE Daten an den
+Entwickler. Alle Audio-, Mikrofon-, Fenster-, Git- und Log-Auswertungen finden
 ausschließlich lokal auf deinem PC statt. Die optionale Cloud-Quota-Abfrage
 kommuniziert nur nach ausdrücklicher Aktivierung direkt von deinem PC mit dem
 jeweiligen Anbieter-Endpunkt; Tokens werden niemals an uns gesendet oder in
-AgentMute-Dateien gespeichert. Lokale Einstellungen liegen ausschließlich in
-%APPDATA%\AgentMute\ und können jederzeit vollständig gelöscht werden.
+AIOverseer-Dateien gespeichert. Der optionale Cross-PC-Sync nutzt ausschließlich
+dein eigenes privates Git-Repo oder deinen eigenen Sync-Ordner (optional mit
+AES-256 + HMAC-SHA256 verschlüsselt; Passwort lokal per Windows DPAPI geschützt).
+Lokale Einstellungen liegen ausschließlich in %APPDATA%\AIOverseer\ und können
+jederzeit vollständig gelöscht werden.

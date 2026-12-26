@@ -11,8 +11,8 @@ namespace AgentMute
 {
     internal static class Program
     {
-        private const string MutexName = "Local\\AgentMute_SingleInstance_Mutex_v4";
-        private const string WakeEventName = "Local\\AgentMute_ShowFlyout_Event_v4";
+        private const string MutexName = "Local\\AIOverseer_SingleInstance_Mutex_v1";
+        private const string WakeEventName = "Local\\AIOverseer_ShowFlyout_Event_v1";
         private static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
 
         [DllImport("user32.dll")]
@@ -55,6 +55,16 @@ namespace AgentMute
                 if (string.Equals(args[0], "--render-preview", StringComparison.OrdinalIgnoreCase) && args.Length >= 2)
                 {
                     return RenderPreview(args[1]);
+                }
+                if (string.Equals(args[0], "--render-handoff-preview", StringComparison.OrdinalIgnoreCase) && args.Length >= 2)
+                {
+                    int tabIdx = 0;
+                    if (args.Length >= 3) int.TryParse(args[2], out tabIdx);
+                    return RenderHandoffPreview(args[1], tabIdx);
+                }
+                if (string.Equals(args[0], "--render-suite", StringComparison.OrdinalIgnoreCase) && args.Length >= 2)
+                {
+                    return RenderVisualSuite(args[1]);
                 }
                 autostart = args.Any(delegate(string a)
                 {
@@ -135,7 +145,7 @@ namespace AgentMute
         private static int RunSelfTest()
         {
             int failures = 0;
-            Console.WriteLine("=== AgentMute Automated Regression & Self-Test ===");
+            Console.WriteLine("=== AIOverseer Automated Regression & Self-Test ===");
 
             // 1. Antigravity JSON parser (including CLI prefix brace, ANSI, unused 1970 bucket sorting)
             string mockAgy = "Notice {v2} checking...\n" + @"{
@@ -206,17 +216,24 @@ namespace AgentMute
                 Console.WriteLine("PASS: Codex session JSONL parser -> 5h: " + codexLocalQ.Primary.RemainingPercent + "% frei, 7d: " + codexLocalQ.Secondary.RemainingPercent + "% frei");
             }
 
-            // 4. Claude OAuth + empty rate_limits fallback + expired bridge rollover
+            // 4. Claude OAuth + empty rate_limits fallback + expired bridge rollover + Desktop plan-usage-history + empty-token guard
             string mockClaude = @"{""rate_limits"":{}, ""five_hour"":{""utilization"":37.0,""resets_at"":""2020-01-01T00:00:00Z""},""seven_day"":{""utilization"":26.0,""resets_at"":""2028-01-01T00:00:00Z""}}";
             var claudeQ = QuotaService.ParseClaudeOAuthUsageJson(mockClaude, "Statusline", true);
-            if (claudeQ == null || claudeQ.Primary == null || Math.Abs(claudeQ.Primary.UsedPercent - 0.0) > 0.1 || claudeQ.Secondary == null || Math.Abs(claudeQ.Secondary.UsedPercent - 26.0) > 0.1)
+            string mockDesktopHistory = @"{""version"":2,""samples"":[{""t"":1798214747544,""org"":""org1"",""u"":{""fh"":31,""sd"":68}},{""t"":1798215647567,""org"":""org1"",""u"":{""fh"":33,""sd"":68}},{""t"":1798216000000,""org"":""org1"",""u"":{}}]}";
+            DateTime desktopTs;
+            var claudeDeskQ = QuotaService.ParseClaudeDesktopPlanUsageJson(mockDesktopHistory, out desktopTs);
+            bool emptyCredRejected = !QuotaService.HasUsableClaudeCredentials(@"{""claudeAiOauth"":{""accessToken"":"""",""refreshToken"":"""",""expiresAt"":0}}");
+            bool validCredAccepted = QuotaService.HasUsableClaudeCredentials(@"{""claudeAiOauth"":{""accessToken"":""tok_abc"",""refreshToken"":"""",""expiresAt"":4102444800000}}");
+            if (claudeQ == null || claudeQ.Primary == null || Math.Abs(claudeQ.Primary.UsedPercent - 0.0) > 0.1 || claudeQ.Secondary == null || Math.Abs(claudeQ.Secondary.UsedPercent - 26.0) > 0.1 ||
+                claudeDeskQ == null || claudeDeskQ.Primary == null || Math.Abs(claudeDeskQ.Primary.RemainingPercent - 67.0) > 0.1 || claudeDeskQ.Secondary == null || Math.Abs(claudeDeskQ.Secondary.RemainingPercent - 32.0) > 0.1 || desktopTs.Year < 2025 ||
+                !emptyCredRejected || !validCredAccepted)
             {
-                Console.WriteLine("FAIL: Claude parser (empty rate_limits fallback / expired rollover)");
+                Console.WriteLine("FAIL: Claude parser (OAuth rollover / Desktop plan-usage-history / empty-cred guard)");
                 failures++;
             }
             else
             {
-                Console.WriteLine("PASS: Claude parser -> 5h rolled over to " + claudeQ.Primary.RemainingPercent + "% frei, 7d: " + claudeQ.Secondary.RemainingPercent + "% frei");
+                Console.WriteLine("PASS: Claude parser -> 5h rolled over to " + claudeQ.Primary.RemainingPercent + "% frei, 7d: " + claudeQ.Secondary.RemainingPercent + "% frei | Desktop history: 5h=" + claudeDeskQ.Primary.RemainingPercent + "%, 7d=" + claudeDeskQ.Secondary.RemainingPercent + "% | Empty-cred guard OK");
             }
 
             // 5. Countdown formatting (no "Reset 60m", Local->UTC normalization)
@@ -547,7 +564,46 @@ namespace AgentMute
                 failures++;
             }
 
-            Console.WriteLine(failures == 0 ? "=== ALL 19 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
+            // 20. 1-Click Local AI Handoff Engine (Claude / Codex / Antigravity JSONL + Git root inference + Secret Redaction)
+            try
+            {
+                string hoRes = HandoffService.RunSelfTest();
+                Console.WriteLine(hoRes);
+                if (!hoRes.StartsWith("PASS")) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL: HandoffService self-test -> " + ex.Message);
+                failures++;
+            }
+
+            // 21. Project Sync Capsule Crypto (AES-256-CBC + HMAC-SHA256 + Tamper Reject + .env/Traversal/Cred-Strip)
+            try
+            {
+                string cryRes = SyncCapsuleService.RunCryptoAndHygieneSelfTest();
+                Console.WriteLine(cryRes);
+                if (!cryRes.StartsWith("PASS")) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL: SyncCapsule crypto self-test -> " + ex.Message);
+                failures++;
+            }
+
+            // 22. Full Cross-PC Git Sync E2E (PC WIP diff+new file -> AES-256 Git Push -> Laptop Pull -> Auto-Stash -> Safe Apply)
+            try
+            {
+                string e2eRes = SyncCapsuleService.RunGitEndToEndSelfTest();
+                Console.WriteLine(e2eRes);
+                if (!e2eRes.StartsWith("PASS")) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL: SyncCapsule Git E2E self-test -> " + ex.Message);
+                failures++;
+            }
+
+            Console.WriteLine(failures == 0 ? "=== ALL 22 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
             return failures == 0 ? 0 : 1;
         }
 
@@ -601,7 +657,15 @@ namespace AgentMute
 
             using (var f = new FlyoutForm(null))
             {
-                f.UpdateData(cfg, states, quotas, others, false, DateTime.Now, false);
+                var mockSync = new SyncCapsule
+                {
+                    CapsuleId = "preview01",
+                    ProjectName = "acme-saas",
+                    SourceMachine = "WORKSTATION-PC",
+                    SourceDisplayName = "Claude",
+                    CreatedAtUtc = DateTime.UtcNow.AddMinutes(-2).ToString("yyyy-MM-ddTHH:mm:ssZ")
+                };
+                f.UpdateData(cfg, states, quotas, others, false, DateTime.Now, false, null, null, null, null, null, mockSync, 1);
                 var unused = f.Handle;
                 using (var bmp = new Bitmap(f.Width, f.Height))
                 {
@@ -609,6 +673,275 @@ namespace AgentMute
                     bmp.Save(outputPath, System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
+            return 0;
+        }
+
+        private static int RenderHandoffPreview(string outputPath, int tabIndex)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            var cfg = new AppConfig { Apps = ConfigManager.CreateDefaultApps(), SyncMode = "git", SyncGitRepoUrl = "https://github.com/example/aioverseer-sync.git", SyncEncryptEnabled = true };
+            var quotas = new Dictionary<string, ProviderQuota>(StringComparer.OrdinalIgnoreCase);
+            quotas["claude"] = new ProviderQuota { ProviderId = "claude", Status = QuotaStatus.Live, Primary = new QuotaWindow { Label = "5h", UsedPercent = 84, RemainingPercent = 16 } };
+            quotas["antigravity"] = new ProviderQuota { ProviderId = "antigravity", Status = QuotaStatus.Live, Primary = new QuotaWindow { Label = "5h", UsedPercent = 6, RemainingPercent = 94 } };
+            quotas["codex"] = new ProviderQuota { ProviderId = "codex", Status = QuotaStatus.Local, Primary = new QuotaWindow { Label = "5h", UsedPercent = 22, RemainingPercent = 78 } };
+
+            using (var dlg = new HandoffForm(cfg, quotas, "antigravity", "claude", tabIndex, null, null, null, null))
+            {
+                dlg.StartPosition = FormStartPosition.Manual;
+                dlg.Location = new Point(-32000, -32000);
+                dlg.Show();
+                // Pump message loop briefly so async session & git loading settles before snapshotting
+                var deadline = DateTime.UtcNow.AddMilliseconds(1800);
+                while (DateTime.UtcNow < deadline)
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(25);
+                }
+                using (var bmp = new Bitmap(dlg.Width, dlg.Height))
+                {
+                    dlg.DrawToBitmap(bmp, new Rectangle(0, 0, dlg.Width, dlg.Height));
+                    bmp.Save(outputPath, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            return 0;
+        }
+
+        private static int RenderVisualSuite(string outDir)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (!System.IO.Directory.Exists(outDir)) System.IO.Directory.CreateDirectory(outDir);
+
+            L.SetLanguage("en");
+            var cfg = new AppConfig();
+            cfg.Apps = ConfigManager.CreateDefaultApps();
+            cfg.SyncMode = "git";
+            cfg.SyncGitRepoUrl = "https://github.com/example/aioverseer-sync.git";
+            cfg.SyncEncryptEnabled = true;
+
+            var states = new Dictionary<string, AppAudioState>(StringComparer.OrdinalIgnoreCase);
+            states["claude"] = new AppAudioState { AppId = "claude", IsProcessRunning = true, HasAudioSession = true, IsAnySessionActive = true, IsMuted = true, StickyArmed = true, Volume = 0.85f, PeakLevel = 0.0f };
+            states["antigravity"] = new AppAudioState { AppId = "antigravity", IsProcessRunning = true, HasAudioSession = true, IsAnySessionActive = true, IsMuted = false, Volume = 1.0f, PeakLevel = 0.45f };
+            states["codex"] = new AppAudioState { AppId = "codex", IsProcessRunning = true, HasAudioSession = true, IsAnySessionActive = true, IsMuted = false, Volume = 0.90f, PeakLevel = 0.0f };
+
+            var quotas = new Dictionary<string, ProviderQuota>(StringComparer.OrdinalIgnoreCase);
+            quotas["claude"] = new ProviderQuota
+            {
+                ProviderId = "claude",
+                Status = QuotaStatus.Live,
+                SourceTag = "Live",
+                SourceDetail = "~/.claude/.credentials.json",
+                Primary = new QuotaWindow { Label = "5h", UsedPercent = 24, RemainingPercent = 76, ResetsAtUtc = DateTime.UtcNow.AddHours(2).AddMinutes(42) },
+                Secondary = new QuotaWindow { Label = "7d", UsedPercent = 48, RemainingPercent = 52, ResetsAtUtc = DateTime.UtcNow.AddDays(3).AddHours(14) }
+            };
+            quotas["antigravity"] = new ProviderQuota
+            {
+                ProviderId = "antigravity",
+                Status = QuotaStatus.Live,
+                SourceTag = "agy CLI",
+                SourceDetail = "agy CLI (Antigravity)",
+                Primary = new QuotaWindow { Label = "5h", UsedPercent = 6, RemainingPercent = 94, ResetsAtUtc = DateTime.UtcNow.AddHours(3).AddMinutes(45) },
+                Secondary = new QuotaWindow { Label = "7d", UsedPercent = 12, RemainingPercent = 88, ResetsAtUtc = DateTime.UtcNow.AddDays(2).AddHours(11) }
+            };
+            quotas["codex"] = new ProviderQuota
+            {
+                ProviderId = "codex",
+                Status = QuotaStatus.Live,
+                SourceTag = "Live · Prolite",
+                SourceDetail = "~/.codex/sessions",
+                Primary = new QuotaWindow { Label = "7d", UsedPercent = 14, RemainingPercent = 86, ResetsAtUtc = DateTime.UtcNow.AddDays(5).AddHours(9) }
+            };
+
+            var activities = new Dictionary<string, AgentActivityInfo>(StringComparer.OrdinalIgnoreCase);
+            activities["claude"] = new AgentActivityInfo { AppId = "claude", State = AgentActivityState.Working, StatusLabel = "Working..." };
+            activities["antigravity"] = new AgentActivityInfo { AppId = "antigravity", State = AgentActivityState.Working, StatusLabel = "Working..." };
+            activities["codex"] = new AgentActivityInfo { AppId = "codex", State = AgentActivityState.Idle, StatusLabel = "Ready" };
+
+            var burns = new Dictionary<string, BurnRateMetrics>(StringComparer.OrdinalIgnoreCase);
+            burns["claude"] = new BurnRateMetrics
+            {
+                SummaryText = "▲ Empty in ~1h 55m (before reset · ~18%/h)",
+                WillHitLimitBeforeReset = true,
+                SparklinePoints = new List<float> { 0.96f, 0.92f, 0.89f, 0.85f, 0.82f, 0.79f, 0.76f }
+            };
+            burns["codex"] = new BurnRateMetrics
+            {
+                SummaryText = "Usage steady",
+                WillHitLimitBeforeReset = false,
+                SparklinePoints = new List<float> { 0.92f, 0.90f, 0.89f, 0.88f, 0.87f, 0.86f }
+            };
+
+            var callSnap = new CallFocusSnapshot { IsInCall = true, ActiveCallApps = new List<string> { "Discord" } };
+            var rec = new SmartRecommendation
+            {
+                BestAppId = "antigravity",
+                BestAppName = "Antigravity",
+                BestRemainingPercent = 94,
+                ShouldWarnSwitch = true,
+                BannerText = "Tip: Antigravity still has 94% free"
+            };
+
+            var others = new List<FlyoutForm.OtherAudioAppRow>
+            {
+                new FlyoutForm.OtherAudioAppRow { ProcessName = "Spotify", DisplayName = "Spotify", IsMuted = false, Volume = 0.6f, PeakLevel = 0.4f, IsActive = true },
+                new FlyoutForm.OtherAudioAppRow { ProcessName = "Discord", DisplayName = "Discord", IsMuted = true, Volume = 1.0f, PeakLevel = 0f, IsActive = false },
+                new FlyoutForm.OtherAudioAppRow { ProcessName = "Chrome", DisplayName = "Chrome", IsMuted = false, Volume = 0.8f, PeakLevel = 0f, IsActive = false }
+            };
+
+            // 1. Flyout Mixer (Obsidian Hairline)
+            using (var f = new FlyoutForm(null))
+            {
+                f.UpdateData(cfg, states, quotas, others, false, DateTime.Now, false, activities, burns, null, null, null, null, 0);
+                var unused = f.Handle;
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                    bmp.Save(System.IO.Path.Combine(outDir, "flyout-mixer.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+
+            // 2. Hero Taskbar Strip across Windows 11 Dark, Accent/Mica, and Light themes + 3. Hover Telemetry Card
+            using (var strip = new TaskbarStripForm(null))
+            {
+                strip.SetPreviewTheme(false);
+                strip.UpdateData(cfg, states, quotas, activities, burns, null, null);
+                using (var rawDark = strip.RenderStripBitmap())
+                {
+                    strip.SetPreviewTheme(true);
+                    strip.UpdateData(cfg, states, quotas, activities, burns, null, null);
+                    using (var rawLight = strip.RenderStripBitmap())
+                    {
+                        int canvasW = 840;
+                        int barH = 48;
+                        int padX = 20;
+                        int padY = 18;
+                        int gapY = 18;
+                        int canvasH = padY * 2 + barH * 3 + gapY * 2;
+                        using (var hero = new Bitmap(canvasW, canvasH))
+                        using (var g = Graphics.FromImage(hero))
+                        {
+                            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                            g.TextContrast = 0;
+                            g.Clear(Color.FromArgb(9, 9, 11));
+
+                            string[] titles = new string[] { "Windows 11 Dark Taskbar", "Windows 11 Accent / Mica Taskbar", "Windows 11 Light Taskbar" };
+                            Color[] barBgs = new Color[] { Color.FromArgb(20, 20, 23), Color.FromArgb(30, 24, 46), Color.FromArgb(241, 244, 249) };
+                            Color[] barTops = new Color[] { Color.FromArgb(44, 44, 52), Color.FromArgb(62, 50, 92), Color.FromArgb(212, 218, 228) };
+                            Color[] lblCols = new Color[] { Color.FromArgb(124, 124, 136), Color.FromArgb(148, 138, 178), Color.FromArgb(100, 110, 128) };
+                            Color[] clkCols = new Color[] { Color.FromArgb(236, 236, 242), Color.FromArgb(240, 238, 248), Color.FromArgb(24, 24, 30) };
+
+                            using (var fLbl = ObsidianChrome.CreateUiFont(10.0f, false))
+                            using (var fClk = ObsidianChrome.CreateUiFont(8.8f, false))
+                            using (var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center })
+                            using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                            {
+                                for (int i = 0; i < 3; i++)
+                                {
+                                    int by = padY + i * (barH + gapY);
+                                    int barW = canvasW - padX * 2;
+                                    using (var bg = new SolidBrush(barBgs[i]))
+                                    using (var topPen = new Pen(barTops[i], 1f))
+                                    {
+                                        g.FillRectangle(bg, padX, by, barW, barH);
+                                        g.DrawLine(topPen, padX, by, padX + barW, by);
+                                    }
+                                    using (var lBr = new SolidBrush(lblCols[i]))
+                                    {
+                                        g.DrawString(titles[i], fLbl, lBr, new RectangleF(padX + 20, by, 280, barH), sfL);
+                                    }
+                                    Bitmap stripBmp = (i == 2) ? rawLight : rawDark;
+                                    int stripX = padX + barW - 96 - stripBmp.Width;
+                                    int stripY = by + (barH - stripBmp.Height) / 2;
+                                    g.DrawImage(stripBmp, stripX, stripY);
+                                    using (var cBr = new SolidBrush(clkCols[i]))
+                                    {
+                                        g.DrawString("14:30\n26.12.2026", fClk, cBr, new RectangleF(padX + barW - 92, by, 76, barH), sfR);
+                                    }
+                                }
+                            }
+                            hero.Save(System.IO.Path.Combine(outDir, "hero-taskbar.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                }
+
+                using (var hoverCard = strip.RenderHoverCardPreview(cfg.Apps[0], states["claude"], quotas["claude"], activities["claude"], burns["claude"], callSnap, rec))
+                {
+                    hoverCard.Save(System.IO.Path.Combine(outDir, "hover-card.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+
+            // 4. Handoff, Fresh Chat Cold Reset & Sync Dialog (100% synthetic privacy-safe demo!)
+            using (var dlg = new HandoffForm(cfg, quotas, "antigravity", "claude", 0, null, null, null, null))
+            {
+                dlg.StartPosition = FormStartPosition.Manual;
+                dlg.Location = new Point(-32000, -32000);
+                dlg.Show();
+                Application.DoEvents();
+                var demoSession = new HandoffSessionSummary
+                {
+                    ProviderId = "antigravity",
+                    SessionId = "demo-session-01",
+                    Title = "Refactor Stripe webhook retry queue",
+                    WorkspacePath = @"C:\Projects\acme-saas",
+                    ProjectName = "acme-saas",
+                    LastModel = "gemini-pro",
+                    LastModifiedUtc = DateTime.UtcNow.AddMinutes(-1),
+                    TotalUserTurns = 6,
+                    RecentTurns = new List<HandoffTurn>
+                    {
+                        new HandoffTurn { Role = "user", Text = "Add exponential backoff with idempotency keys for failed Stripe invoice webhooks." },
+                        new HandoffTurn { Role = "assistant", Text = "Implemented WebhookRetryQueue with jittered backoff and idempotency key deduplication; unit tests pass. Remaining: wire dead-letter alerting." }
+                    }
+                };
+                var demoGit = new HandoffGitSnapshot
+                {
+                    IsGitRepo = true,
+                    RootPath = @"C:\Projects\acme-saas",
+                    Branch = "feat/billing-v2",
+                    TotalChangedCount = 4,
+                    ChangedFiles = new List<string>
+                    {
+                        "M src/billing/webhookHandler.ts",
+                        "M src/billing/retryQueue.ts",
+                        "M tests/billing/webhook.spec.ts",
+                        "?? src/billing/deadLetterAlert.ts"
+                    },
+                    RecentCommits = new List<string>
+                    {
+                        "8f2c1a4 Add idempotent Stripe retry queue",
+                        "3b91d0e Upgrade billing schema to v2"
+                    }
+                };
+                dlg.LoadDemoPreviewState(demoSession, demoGit);
+                Application.DoEvents();
+                Thread.Sleep(80);
+                Application.DoEvents();
+                using (var bmp = new Bitmap(dlg.Width, dlg.Height))
+                {
+                    dlg.DrawToBitmap(bmp, new Rectangle(0, 0, dlg.Width, dlg.Height));
+                    bmp.Save(System.IO.Path.Combine(outDir, "handoff-sync.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+
+            // 5. Settings Dialog (Borderless Obsidian Hairline)
+            using (var setDlg = new SettingsForm(cfg, null))
+            {
+                setDlg.StartPosition = FormStartPosition.Manual;
+                setDlg.Location = new Point(-32000, -32000);
+                setDlg.Show();
+                Application.DoEvents();
+                Thread.Sleep(80);
+                Application.DoEvents();
+                using (var bmp = new Bitmap(setDlg.Width, setDlg.Height))
+                {
+                    setDlg.DrawToBitmap(bmp, new Rectangle(0, 0, setDlg.Width, setDlg.Height));
+                    bmp.Save(System.IO.Path.Combine(outDir, "settings.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+
             return 0;
         }
     }

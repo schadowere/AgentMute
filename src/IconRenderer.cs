@@ -13,10 +13,10 @@ namespace AgentMute
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DestroyIcon(IntPtr hIcon);
 
-        private static readonly Color DefaultBar0 = Color.FromArgb(224, 122, 95);  // Claude Terracotta
-        private static readonly Color DefaultBar1 = Color.FromArgb(91, 141, 239);  // Antigravity Cobalt
-        private static readonly Color DefaultBar2 = Color.FromArgb(16, 163, 127);  // Codex Emerald
-        private static readonly Color ObsidianFill = Color.FromArgb(250, 13, 16, 23);
+        private static readonly Color DefaultBar0 = Color.FromArgb(242, 116, 75);  // Claude Fresh Coral-Terracotta (#F2744B)
+        private static readonly Color DefaultBar1 = Color.FromArgb(77, 143, 255);  // Antigravity Fresh Sapphire (#4D8FFF)
+        private static readonly Color DefaultBar2 = Color.FromArgb(16, 210, 152);  // Codex Fresh Mint-Emerald (#10D298)
+        private static readonly Color ObsidianFill = Color.FromArgb(250, 12, 12, 15);
         private static readonly Color CoralMuted = Color.FromArgb(244, 63, 94);
 
         public static Color ParseHexColor(string hex, Color fallback)
@@ -49,14 +49,14 @@ namespace AgentMute
         }
 
         /// <summary>
-        /// Draws the Fintech "Obsidian Equalizer" brand mark (deep obsidian squircle, specular hairline rim,
-        /// and 3 AI-colored vertical equalizer bars with crisp muted dim/micro-dot/slash states).
+        /// Draws the AIOverseer "Watchtower Arc" brand mark in Pure Platinum on deep Carbon Obsidian:
+        /// arched horizon dome + inner titanium telemetry arc + focal beacon core + minimal horizon baseline.
+        /// Subtle coral dot on partial mute; crisp diagonal coral slash on All Muted.
         /// </summary>
-        public static void DrawObsidianEqualizerBadge(
+        public static void DrawWatchtowerArcBadge(
             Graphics g,
             RectangleF bounds,
-            bool[] barMuted,
-            Color[] barColors,
+            bool anyPartialMuted,
             bool allMuted,
             bool anyPlaying)
         {
@@ -66,80 +66,120 @@ namespace AgentMute
             float oy = bounds.Y + (bounds.Height - size) / 2f;
             float u = size / 64f;
 
-            // Obsidian squircle (#0D1017) + hairline specular rim
+            // Deep Carbon Obsidian squircle (#141418 -> #09090B)
             var sqRect = new RectangleF(ox + 2.0f * u, oy + 2.0f * u, 60.0f * u, 60.0f * u);
             using (var bgPath = CreateRoundedRect(sqRect, 15.0f * u))
-            using (var bgBrush = new SolidBrush(ObsidianFill))
+            using (var bgBrush = new LinearGradientBrush(sqRect, Color.FromArgb(255, 20, 20, 24), Color.FromArgb(255, 9, 9, 11), 45f))
             {
                 g.FillPath(bgBrush, bgPath);
             }
 
+            // Specular hairline rim
             var rimRect = new RectangleF(ox + 2.75f * u, oy + 2.75f * u, 58.5f * u, 58.5f * u);
-            Color rimColor = anyPlaying && !allMuted
-                ? Color.FromArgb(90, 16, 185, 129)
-                : Color.FromArgb(46, 255, 255, 255);
+            Color rimColor = allMuted
+                ? Color.FromArgb(115, 244, 63, 94)
+                : (anyPlaying ? Color.FromArgb(88, 34, 197, 94) : Color.FromArgb(44, 255, 255, 255));
             using (var rimPath = CreateRoundedRect(rimRect, 14.25f * u))
             using (var rimPen = new Pen(rimColor, Math.Max(1.0f, 1.5f * u)))
             {
                 g.DrawPath(rimPen, rimPath);
             }
 
-            // 3 vertical rounded equalizer bars
-            float[] xs = new float[] { 14.0f, 27.5f, 41.0f };
-            float[] ys = new float[] { 23.0f, 15.0f, 27.0f };
-            float[] hs = new float[] { 25.0f, 33.0f, 21.0f };
-            float barW = 9.0f;
+            int mainAlpha = allMuted ? 90 : 255;
+            int secAlpha = allMuted ? 68 : 225;
+            int baseAlpha = allMuted ? 55 : 165;
 
-            Color[] colors = new Color[]
+            Color platinum = Color.FromArgb(mainAlpha, 250, 250, 250);
+            Color titanium = Color.FromArgb(secAlpha, 142, 142, 152);
+            Color baseLine = Color.FromArgb(baseAlpha, 142, 142, 152);
+
+            // Outer Watchtower dome arc (180 deg top semicircle centered at 32, 34.5, r=19.5)
+            float rOuter = 19.5f * u;
+            float cx = ox + 32.0f * u;
+            float cy = oy + 34.5f * u;
+            using (var outerPen = new Pen(platinum, Math.Max(1.4f, 3.5f * u)))
             {
-                (barColors != null && barColors.Length > 0) ? barColors[0] : DefaultBar0,
-                (barColors != null && barColors.Length > 1) ? barColors[1] : DefaultBar1,
-                (barColors != null && barColors.Length > 2) ? barColors[2] : DefaultBar2
-            };
+                outerPen.StartCap = LineCap.Round;
+                outerPen.EndCap = LineCap.Round;
+                g.DrawArc(outerPen, cx - rOuter, cy - rOuter, rOuter * 2f, rOuter * 2f, 180f, 180f);
+            }
 
-            for (int i = 0; i < 3; i++)
+            // Inner secondary telemetry arc (centered at 32, 35.0, r=12.5)
+            float rInner = 12.5f * u;
+            float cyIn = oy + 35.0f * u;
+            using (var innerPen = new Pen(titanium, Math.Max(1.1f, 2.3f * u)))
             {
-                bool muted = allMuted || (barMuted != null && i < barMuted.Length && barMuted[i]);
-                int alpha = muted ? 72 : 255;
-                Color c = Color.FromArgb(alpha, colors[i].R, colors[i].G, colors[i].B);
-                var barRect = new RectangleF(ox + xs[i] * u, oy + ys[i] * u, barW * u, hs[i] * u);
+                innerPen.StartCap = LineCap.Round;
+                innerPen.EndCap = LineCap.Round;
+                g.DrawArc(innerPen, cx - rInner, cyIn - rInner, rInner * 2f, rInner * 2f, 180f, 180f);
+            }
 
-                using (var bp = CreateRoundedRect(barRect, (barW * 0.5f) * u))
-                using (var bBr = new SolidBrush(c))
-                {
-                    g.FillPath(bBr, bp);
-                }
+            // Floating Pure Platinum focal beacon core
+            float coreR = 4.6f * u;
+            using (var coreBr = new SolidBrush(platinum))
+            {
+                g.FillEllipse(coreBr, cx - coreR, cyIn - coreR, coreR * 2f, coreR * 2f);
+            }
 
-                // Crisp micro-dot at the base of individually muted bar (only in partial-mute mode)
-                if (!allMuted && muted)
+            // Minimal horizon baseline
+            using (var basePen = new Pen(baseLine, Math.Max(1.1f, 2.4f * u)))
+            {
+                basePen.StartCap = LineCap.Round;
+                basePen.EndCap = LineCap.Round;
+                g.DrawLine(basePen, ox + 16.0f * u, oy + 45.5f * u, ox + 48.0f * u, oy + 45.5f * u);
+            }
+
+            // Subtle top-right coral indicator dot on partial mute
+            if (!allMuted && anyPartialMuted)
+            {
+                float dotR = 4.8f * u;
+                float dx = ox + 49.0f * u;
+                float dy = oy + 15.0f * u;
+                using (var haloBr = new SolidBrush(Color.FromArgb(255, 10, 10, 13)))
+                using (var dotBr = new SolidBrush(CoralMuted))
                 {
-                    float dotR = 5.4f * u;
-                    float cx = ox + (xs[i] + barW / 2f) * u;
-                    float cy = oy + 48.0f * u;
-                    using (var haloBr = new SolidBrush(ObsidianFill))
-                    using (var dotBr = new SolidBrush(CoralMuted))
-                    {
-                        float haloR = dotR + 2.0f * u;
-                        g.FillEllipse(haloBr, cx - haloR, cy - haloR, haloR * 2f, haloR * 2f);
-                        g.FillEllipse(dotBr, cx - dotR, cy - dotR, dotR * 2f, dotR * 2f);
-                    }
+                    float haloR = dotR + 2.4f * u;
+                    g.FillEllipse(haloBr, dx - haloR, dy - haloR, haloR * 2f, haloR * 2f);
+                    g.FillEllipse(dotBr, dx - dotR, dy - dotR, dotR * 2f, dotR * 2f);
                 }
             }
 
             // Razor-sharp diagonal coral slash when ALL agents are muted
             if (allMuted)
             {
-                using (var haloPen = new Pen(ObsidianFill, Math.Max(2.2f, 8.8f * u)))
-                using (var slashPen = new Pen(CoralMuted, Math.Max(1.6f, 5.2f * u)))
+                using (var haloPen = new Pen(Color.FromArgb(255, 10, 10, 13), Math.Max(2.2f, 8.6f * u)))
+                using (var slashPen = new Pen(CoralMuted, Math.Max(1.6f, 4.6f * u)))
                 {
                     haloPen.StartCap = LineCap.Round;
                     haloPen.EndCap = LineCap.Round;
                     slashPen.StartCap = LineCap.Round;
                     slashPen.EndCap = LineCap.Round;
-                    g.DrawLine(haloPen, ox + 14.0f * u, oy + 50.0f * u, ox + 50.0f * u, oy + 14.0f * u);
-                    g.DrawLine(slashPen, ox + 14.0f * u, oy + 50.0f * u, ox + 50.0f * u, oy + 14.0f * u);
+                    g.DrawLine(haloPen, ox + 15.0f * u, oy + 49.0f * u, ox + 49.0f * u, oy + 15.0f * u);
+                    g.DrawLine(slashPen, ox + 15.0f * u, oy + 49.0f * u, ox + 49.0f * u, oy + 15.0f * u);
                 }
             }
+        }
+
+        /// <summary>
+        /// Backwards-compatible wrapper that renders the AIOverseer Pure Platinum Watchtower Arc mark.
+        /// </summary>
+        public static void DrawObsidianEqualizerBadge(
+            Graphics g,
+            RectangleF bounds,
+            bool[] barMuted,
+            Color[] barColors,
+            bool allMuted,
+            bool anyPlaying)
+        {
+            bool anyPartial = false;
+            if (barMuted != null)
+            {
+                for (int i = 0; i < barMuted.Length; i++)
+                {
+                    if (barMuted[i]) { anyPartial = true; break; }
+                }
+            }
+            DrawWatchtowerArcBadge(g, bounds, anyPartial, allMuted, anyPlaying);
         }
 
         public static Icon CreateMainTrayIcon(int mutedCount, int totalCount, bool anyAudioPlaying)
@@ -278,6 +318,33 @@ namespace AgentMute
             int g = Math.Min(255, c.G + (int)((255 - c.G) * amount));
             int b = Math.Min(255, c.B + (int)((255 - c.B) * amount));
             return Color.FromArgb(c.A, r, g, b);
+        }
+
+        /// <summary>
+        /// Lifts luminance for crisp dark-UI text legibility while preserving clean jewel saturation
+        /// (avoids the chalky/washed-out look of naive white-blending).
+        /// </summary>
+        public static Color VividTint(Color c, float lift)
+        {
+            float r = c.R / 255f;
+            float g = c.G / 255f;
+            float b = c.B / 255f;
+            float max = Math.Max(r, Math.Max(g, b));
+            float min = Math.Min(r, Math.Min(g, b));
+            float delta = max - min;
+
+            // Boost chroma gently before lifting so tinted labels stay fresh and luminous
+            float avg = (r + g + b) / 3f;
+            float satBoost = delta > 0.05f ? 1.18f : 1.0f;
+            r = Math.Max(0f, Math.Min(1f, avg + (r - avg) * satBoost));
+            g = Math.Max(0f, Math.Min(1f, avg + (g - avg) * satBoost));
+            b = Math.Max(0f, Math.Min(1f, avg + (b - avg) * satBoost));
+
+            float t = Math.Max(0f, Math.Min(0.5f, lift));
+            int rr = Math.Min(255, (int)Math.Round((r + (1f - r) * t) * 255f));
+            int gg = Math.Min(255, (int)Math.Round((g + (1f - g) * t) * 255f));
+            int bb = Math.Min(255, (int)Math.Round((b + (1f - b) * t) * 255f));
+            return Color.FromArgb(c.A, rr, gg, bb);
         }
 
         private static Icon BitmapToManagedIcon(Bitmap bmp)

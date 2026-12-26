@@ -110,6 +110,13 @@ namespace AgentMute
         public bool AllowCustomQuotaCommands { get; set; }
         public string UpdateManifestUrl { get; set; } // static JSON manifest URL for commercial updates
         public string UpdateRepoSlug { get; set; } // optional self-hosted "owner/repo" for GitHub release update check
+        public string SyncMode { get; set; } // "off", "git", "folder"
+        public string SyncGitRepoUrl { get; set; }
+        public string SyncFolderPath { get; set; }
+        public bool SyncIncludeWipCode { get; set; }
+        public bool SyncEncryptEnabled { get; set; }
+        public int SyncRetentionCount { get; set; }
+        public int SyncPollMinutes { get; set; }
         public List<TrackedAppProfile> Apps { get; set; }
 
         public AppConfig()
@@ -134,6 +141,13 @@ namespace AgentMute
             AllowCustomQuotaCommands = false;
             UpdateManifestUrl = UpdateService.DefaultManifestUrl;
             UpdateRepoSlug = UpdateService.DefaultRepoSlug;
+            SyncMode = "off";
+            SyncGitRepoUrl = "";
+            SyncFolderPath = "";
+            SyncIncludeWipCode = true;
+            SyncEncryptEnabled = false;
+            SyncRetentionCount = 25;
+            SyncPollMinutes = 3;
             Apps = new List<TrackedAppProfile>();
         }
 
@@ -161,6 +175,13 @@ namespace AgentMute
                 AllowCustomQuotaCommands = AllowCustomQuotaCommands,
                 UpdateManifestUrl = UpdateManifestUrl,
                 UpdateRepoSlug = UpdateRepoSlug,
+                SyncMode = SyncMode,
+                SyncGitRepoUrl = SyncGitRepoUrl,
+                SyncFolderPath = SyncFolderPath,
+                SyncIncludeWipCode = SyncIncludeWipCode,
+                SyncEncryptEnabled = SyncEncryptEnabled,
+                SyncRetentionCount = SyncRetentionCount,
+                SyncPollMinutes = SyncPollMinutes,
                 Apps = new List<TrackedAppProfile>()
             };
             if (Apps != null)
@@ -393,6 +414,7 @@ namespace AgentMute
     {
         public string BestAppId { get; set; }
         public string BestAppName { get; set; }
+        public string LowestAppId { get; set; }
         public double BestRemainingPercent { get; set; }
         public bool ShouldWarnSwitch { get; set; }
         public string BannerText { get; set; }
@@ -406,6 +428,8 @@ namespace AgentMute
         public string CodexCliPath { get; set; }
         public bool HasClaudeCredentials { get; set; }
         public bool HasClaudeStatuslineBridge { get; set; }
+        public bool HasClaudeDesktopUsage { get; set; }
+        public string ClaudeDesktopUsageInfo { get; set; }
         public string ClaudeCredentialsSource { get; set; }
         public bool HasClaudeLogs { get; set; }
         public bool HasCodexAuth { get; set; }

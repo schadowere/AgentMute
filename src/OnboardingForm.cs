@@ -18,16 +18,16 @@ namespace AgentMute
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-        private static readonly Color BgDark = Color.FromArgb(18, 21, 28);
-        private static readonly Color BgPanel = Color.FromArgb(24, 28, 38);
-        private static readonly Color BgCard = Color.FromArgb(26, 31, 43);
-        private static readonly Color BorderSubtle = Color.FromArgb(46, 54, 72);
-        private static readonly Color TextPrimary = Color.FromArgb(241, 245, 249);
-        private static readonly Color TextSecondary = Color.FromArgb(148, 163, 184);
-        private static readonly Color TextDim = Color.FromArgb(100, 116, 139);
-        private static readonly Color AccentIndigo = Color.FromArgb(99, 102, 241);
-        private static readonly Color GreenOk = Color.FromArgb(16, 185, 129);
-        private static readonly Color AmberWarn = Color.FromArgb(245, 158, 11);
+        private static readonly Color BgDark = Color.FromArgb(9, 9, 11);
+        private static readonly Color BgPanel = Color.FromArgb(12, 12, 15);
+        private static readonly Color BgCard = Color.FromArgb(16, 16, 19);
+        private static readonly Color BorderSubtle = Color.FromArgb(35, 35, 41);
+        private static readonly Color TextPrimary = Color.FromArgb(250, 250, 250);
+        private static readonly Color TextSecondary = Color.FromArgb(148, 148, 158);
+        private static readonly Color TextDim = Color.FromArgb(99, 99, 109);
+        private static readonly Color AccentIndigo = Color.FromArgb(91, 150, 255);
+        private static readonly Color GreenOk = Color.FromArgb(24, 196, 143);
+        private static readonly Color AmberWarn = Color.FromArgb(230, 123, 82);
 
         private readonly CoreAudioService _audio;
         private readonly Timer _autoPollTimer;
@@ -76,9 +76,12 @@ namespace AgentMute
             BackColor = BgDark;
             ForeColor = TextPrimary;
             Font = new Font("Segoe UI", 9.0f, FontStyle.Regular);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = false;
             MinimizeBox = false;
+            KeyPreview = true;
+            KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); } };
+            try { Icon = IconRenderer.CreateMainTrayIcon(0, 3, false); } catch { }
 
             _autoPollTimer = new Timer { Interval = 3000 };
             _autoPollTimer.Tick += delegate { if (Visible) RefreshStatuses(); };
@@ -104,21 +107,14 @@ namespace AgentMute
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try
-            {
-                int dark = 1;
-                DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-                int round = DWMWCP_ROUND;
-                DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-            }
-            catch { }
+            ObsidianChrome.ApplyWin11BorderlessChrome(this);
         }
 
         public static bool AreAllBuiltInProvidersReady(DiagnosticInfo diag)
         {
             if (diag == null) return false;
             bool agyReady = diag.AgyFound;
-            bool claudeReady = diag.HasClaudeCredentials || diag.HasClaudeStatuslineBridge;
+            bool claudeReady = diag.HasClaudeCredentials || diag.HasClaudeStatuslineBridge || diag.HasClaudeDesktopUsage;
             bool codexReady = diag.HasCodexAuth || diag.HasCodexSessions;
             return agyReady && claudeReady && codexReady;
         }
@@ -141,21 +137,31 @@ namespace AgentMute
 
         private void BuildUi()
         {
-            Text = L.T("AgentMute — Setup & Provider Check", "AgentMute — Setup & Provider-Check");
+            Text = L.T("AIOverseer — Setup & Provider Check", "AIOverseer — Setup & Provider-Check");
 
-            var hero = new Panel { Dock = DockStyle.Top, Height = Si(78), BackColor = BgPanel };
+            var hero = new Panel { Dock = DockStyle.Top, Size = new Size(ClientSize.Width, Si(74)), BackColor = BgDark };
             hero.Paint += OnPaintHero;
+            ObsidianChrome.AttachWindowDrag(hero, this);
 
-            // Live EN / DE toggle buttons in top-right hero bar
-            var btnEn = CreateStyledButton("EN", !L.IsGerman ? AccentIndigo : Color.FromArgb(38, 44, 60), !L.IsGerman ? Color.White : TextSecondary, Si(34), Si(22));
-            btnEn.Location = new Point(ClientSize.Width - Si(86), Si(18));
-            btnEn.Font = new Font("Segoe UI Semibold", 7.8f, FontStyle.Regular);
+            var btnClose = new ObsidianCloseButton
+            {
+                Size = new Size(Si(28), Si(28)),
+                Location = new Point(ClientSize.Width - Si(14) - Si(28), Si(16)),
+                DpiScale = _scale
+            };
+            btnClose.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            hero.Controls.Add(btnClose);
+
+            // Live EN / DE toggle buttons left of vector Close button
+            var btnEn = CreateStyledButton("EN", !L.IsGerman ? Color.FromArgb(34, 34, 41) : Color.FromArgb(18, 18, 22), !L.IsGerman ? TextPrimary : TextSecondary, Si(34), Si(24));
+            btnEn.Location = new Point(btnClose.Left - Si(78), Si(18));
+            btnEn.Font = new Font("Segoe UI Semibold", 8.0f, FontStyle.Regular);
             btnEn.Click += delegate { if (L.IsGerman) RebuildForLanguage("en"); };
             hero.Controls.Add(btnEn);
 
-            var btnDe = CreateStyledButton("DE", L.IsGerman ? AccentIndigo : Color.FromArgb(38, 44, 60), L.IsGerman ? Color.White : TextSecondary, Si(34), Si(22));
-            btnDe.Location = new Point(ClientSize.Width - Si(48), Si(18));
-            btnDe.Font = new Font("Segoe UI Semibold", 7.8f, FontStyle.Regular);
+            var btnDe = CreateStyledButton("DE", L.IsGerman ? Color.FromArgb(34, 34, 41) : Color.FromArgb(18, 18, 22), L.IsGerman ? TextPrimary : TextSecondary, Si(34), Si(24));
+            btnDe.Location = new Point(btnClose.Left - Si(40), Si(18));
+            btnDe.Font = new Font("Segoe UI Semibold", 8.0f, FontStyle.Regular);
             btnDe.Click += delegate { if (!L.IsGerman) RebuildForLanguage("de"); };
             hero.Controls.Add(btnDe);
 
@@ -262,8 +268,8 @@ namespace AgentMute
             {
                 Location = new Point(padX, y),
                 Size = new Size(cardW, Si(26)),
-                Text = L.T("Start AgentMute automatically with Windows (minimized in tray)",
-                           "AgentMute automatisch mit Windows starten (minimiert im Tray)"),
+                Text = L.T("Start AIOverseer automatically with Windows (minimized in tray)",
+                           "AIOverseer automatisch mit Windows starten (minimiert im Tray)"),
                 Checked = _initialAutostart,
                 ForeColor = TextPrimary,
                 OnColor = AccentIndigo,
@@ -295,7 +301,7 @@ namespace AgentMute
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             var ctrl = (Control)sender;
             using (var pen = new Pen(BorderSubtle, 1f))
@@ -304,44 +310,19 @@ namespace AgentMute
             }
 
             float lx = Si(18);
-            float ly = Si(19);
-            float ls = Si(40);
-            var logoRect = new RectangleF(lx, ly, ls, ls);
-            using (var lp = IconRenderer.CreateRoundedRect(logoRect, Si(11)))
-            using (var lb = new LinearGradientBrush(logoRect, AccentIndigo, Color.FromArgb(79, 70, 229), 45f))
-            {
-                g.FillPath(lb, lp);
-            }
-
-            float u = ls / 32f;
-            PointF[] cone = new PointF[]
-            {
-                new PointF(lx + 7.0f * u, ly + 12.5f * u),
-                new PointF(lx + 11.2f * u, ly + 12.5f * u),
-                new PointF(lx + 16.6f * u, ly + 7.8f * u),
-                new PointF(lx + 16.6f * u, ly + 24.2f * u),
-                new PointF(lx + 11.2f * u, ly + 19.5f * u),
-                new PointF(lx + 7.0f * u, ly + 19.5f * u)
-            };
-            using (var wb = new SolidBrush(Color.White))
-            using (var wp = new Pen(Color.FromArgb(110, 231, 183), Math.Max(1.6f, 2.0f * u)))
-            {
-                wp.StartCap = LineCap.Round;
-                wp.EndCap = LineCap.Round;
-                g.FillPolygon(wb, cone);
-                g.DrawArc(wp, lx + 15.8f * u, ly + 11.2f * u, 5.8f * u, 9.6f * u, -55, 110);
-                g.DrawArc(wp, lx + 17.0f * u, ly + 8.0f * u, 8.8f * u, 16.0f * u, -55, 110);
-            }
+            float ly = Si(17);
+            float ls = Si(38);
+            IconRenderer.DrawWatchtowerArcBadge(g, new RectangleF(lx, ly, ls, ls), false, false, false);
 
             float tx = lx + ls + Si(14);
-            using (var fTitle = new Font("Segoe UI Semibold", 13.0f, FontStyle.Regular))
+            using (var fTitle = new Font("Segoe UI Semibold", 12.6f, FontStyle.Regular))
             using (var fSub = new Font("Segoe UI", 8.5f, FontStyle.Regular))
             using (var bTitle = new SolidBrush(TextPrimary))
             using (var bSub = new SolidBrush(TextSecondary))
             {
-                g.DrawString(L.T("Welcome to AgentMute", "Willkommen bei AgentMute"), fTitle, bTitle, tx, Si(15));
-                g.DrawString(L.T("1-Click Mute, Call Auto-Mute & Live Quotas — right in your taskbar.",
-                                 "1-Klick-Mute, Call-Auto-Mute & Live-Quotas — direkt in der Taskleiste."), fSub, bSub, tx, Si(42));
+                g.DrawString(L.T("Welcome to AIOverseer", "Willkommen bei AIOverseer"), fTitle, bTitle, tx, Si(14));
+                g.DrawString(L.T("1-Click Mute, Live Quotas & AI Handoff — right in your taskbar.",
+                                 "1-Klick-Mute, Live-Quotas & AI-Handoff — direkt in der Taskleiste."), fSub, bSub, tx, Si(40));
             }
         }
 
@@ -349,7 +330,7 @@ namespace AgentMute
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             var ctrl = (Control)sender;
 
             using (var p = IconRenderer.CreateRoundedRect(new RectangleF(0.5f, 0.5f, ctrl.Width - 1f, ctrl.Height - 1f), Si(8)))
@@ -447,14 +428,16 @@ namespace AgentMute
             _lastDiag = d;
             int readyCount = 0;
 
-            bool claudeReady = d.HasClaudeCredentials || d.HasClaudeStatuslineBridge;
+            bool claudeReady = d.HasClaudeCredentials || d.HasClaudeStatuslineBridge || d.HasClaudeDesktopUsage;
             bool hasClaudeCli = !string.IsNullOrWhiteSpace(d.ClaudeCliPath);
             if (claudeReady)
             {
                 readyCount++;
                 string src = d.HasClaudeStatuslineBridge
                     ? L.T("Live % via Claude Statusline bridge active", "Live-% via Claude Statusline-Bridge aktiv")
-                    : L.F("OAuth active ({0})", "OAuth aktiv ({0})", TextHelpers.TruncateSafe(d.ClaudeCredentialsSource ?? "local", 40, "…"));
+                    : (d.HasClaudeCredentials
+                        ? L.F("OAuth active ({0})", "OAuth aktiv ({0})", TextHelpers.TruncateSafe(d.ClaudeCredentialsSource ?? "local", 40, "…"))
+                        : L.F("Claude Desktop usage active ({0})", "Claude Desktop Usage aktiv ({0})", d.ClaudeDesktopUsageInfo ?? "Desktop"));
                 _cardClaude.SetState(true, L.T("Connected ✓", "Verbunden ✓"), src, L.T("Usage (Web)", "Usage (Web)"), false);
             }
             else if (hasClaudeCli)
@@ -540,7 +523,7 @@ namespace AgentMute
                     MessageBox.Show(this,
                         L.T("Statusline config copied to clipboard!\n\nPaste into %USERPROFILE%\\.claude\\settings.json to stream live 5H/7D limits directly from Claude Code with zero API calls.",
                             "Statusline-Konfig in die Zwischenablage kopiert!\n\nEinfach in %USERPROFILE%\\.claude\\settings.json einfügen für Live-5H/7D-Werte ohne API-Aufrufe."),
-                        "AgentMute", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "AIOverseer", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch { }
             };
@@ -723,7 +706,7 @@ namespace AgentMute
             {
                 var g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
                 var cardRect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
                 using (var cp = IconRenderer.CreateRoundedRect(cardRect, Si(10)))

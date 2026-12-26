@@ -32,7 +32,7 @@ namespace AgentMute
             var handler = new HttpClientHandler { AllowAutoRedirect = false };
             var client = new HttpClient(handler);
             client.Timeout = TimeSpan.FromSeconds(10);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("AgentMute/" + UpdateService.CurrentAppVersion);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AIOverseer/" + UpdateService.CurrentAppVersion);
             return client;
         }
 
@@ -683,6 +683,11 @@ namespace AgentMute
                                   (DateTime.UtcNow - cached.LastUpdatedUtc).TotalMinutes < 4;
                 if (inCooldown)
                 {
+                    var fresherLocal = ReadCodexLocalSessionQuota(appId);
+                    if (fresherLocal != null && fresherLocal.LastUpdatedUtc > cached.LastUpdatedUtc.AddSeconds(5))
+                    {
+                        return fresherLocal;
+                    }
                     return cached;
                 }
 
@@ -930,14 +935,14 @@ namespace AgentMute
                 {
                     ProviderId = "codex",
                     Status = QuotaStatus.Local,
-                    SourceTag = string.IsNullOrEmpty(plan) ? "Lokal" : ("Lokal · " + Capitalize(plan)),
+                    SourceTag = string.IsNullOrEmpty(plan) ? L.LocalTag : (L.LocalTag + " · " + Capitalize(plan)),
                     PlanName = plan,
                     Primary = pWin ?? sWin,
                     Secondary = (pWin != null) ? sWin : null,
                     AllWindows = windows,
                     Headline = string.Format("{0:0}% frei", (pWin ?? sWin).RemainingPercent),
-                    Footnote = "Stand: " + FormatAge(fileWriteUtc),
-                    LastUpdatedUtc = DateTime.UtcNow
+                    Footnote = L.T("Updated: ", "Stand: ") + FormatAge(anchorUtc),
+                    LastUpdatedUtc = anchorUtc
                 };
             }
             catch
@@ -1035,6 +1040,215 @@ namespace AgentMute
             return Path.Combine(ConfigManager.AppDataDirectory, "claude-statusline-quota.json");
         }
 
+        public static string FindClaudeDesktopPlanUsagePath()
+        {
+            string bestPath = null;
+            DateTime bestWrite = DateTime.MinValue;
+
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string cdRoot = Path.Combine(localApp, "Claude-Data");
+                if (Directory.Exists(cdRoot))
+                {
+                    foreach (var pkgDir in Directory.GetDirectories(cdRoot))
+                    {
+                        try
+                        {
+                            string cand = Path.Combine(pkgDir, "plan-usage-history.json");
+                            if (File.Exists(cand))
+                            {
+                                DateTime wt = File.GetLastWriteTimeUtc(cand);
+                                if (bestPath == null || wt > bestWrite)
+                                {
+                                    bestPath = cand;
+                                    bestWrite = wt;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                string roamingCand = Path.Combine(appData, @"Claude\plan-usage-history.json");
+                if (File.Exists(roamingCand))
+                {
+                    DateTime wt = File.GetLastWriteTimeUtc(roamingCand);
+                    if (bestPath == null || wt > bestWrite)
+                    {
+                        bestPath = roamingCand;
+                        bestWrite = wt;
+                    }
+                }
+            }
+            catch { }
+
+            return bestPath;
+        }
+
+        public static ProviderQuota ParseClaudeDesktopPlanUsageJson(string json, out DateTime sampleUtc)
+        {
+            sampleUtc = DateTime.MinValue;
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                var serializer = CreateSerializer();
+                var root = serializer.DeserializeObject(json) as Dictionary<string, object>;
+                if (root == null) return null;
+
+                var samplesObj = GetObj(root, "samples") as IEnumerable;
+                if (samplesObj == null || samplesObj is string) return null;
+
+                var sampleList = new List<Dictionary<string, object>>();
+                foreach (var item in samplesObj)
+                {
+                    var d = item as Dictionary<string, object>;
+                    if (d != null) sampleList.Add(d);
+                }
+                if (sampleList.Count == 0) return null;
+
+                for (int i = sampleList.Count - 1; i >= 0; i--)
+                {
+                    var s = sampleList[i];
+                    var u = GetDict(s, "u");
+                    if (u == null || u.Count == 0) continue;
+
+                    double? fh = GetDouble(u, "fh") ?? GetDouble(u, "five_hour") ?? GetDouble(u, "fiveHour");
+                    double? sd = GetDouble(u, "sd") ?? GetDouble(u, "seven_day") ?? GetDouble(u, "sevenDay");
+                    if (!fh.HasValue && !sd.HasValue) continue;
+
+                    double? tVal = GetDouble(s, "t") ?? GetDouble(s, "timestamp");
+                    DateTime? tsUtc = (tVal.HasValue && tVal.Value > 1000000000) ? UnixTimeToUtc(tVal.Value) : ParseIsoDate(GetString(s, "t"));
+                    if (!tsUtc.HasValue) continue;
+
+                    sampleUtc = tsUtc.Value;
+
+                    QuotaWindow five = null;
+                    QuotaWindow seven = null;
+                    var windows = new List<QuotaWindow>();
+                    if (fh.HasValue)
+                    {
+                        double used5 = Clamp100(fh.Value);
+                        five = new QuotaWindow
+                        {
+                            Label = "5h",
+                            UsedPercent = used5,
+                            RemainingPercent = Clamp100(100.0 - used5)
+                        };
+                        windows.Add(five);
+                    }
+                    if (sd.HasValue)
+                    {
+                        double used7 = Clamp100(sd.Value);
+                        seven = new QuotaWindow
+                        {
+                            Label = "7d",
+                            UsedPercent = used7,
+                            RemainingPercent = Clamp100(100.0 - used7)
+                        };
+                        windows.Add(seven);
+                    }
+                    if (windows.Count == 0) continue;
+
+                    var primary = five ?? seven;
+                    var secondary = (five != null) ? seven : null;
+                    return new ProviderQuota
+                    {
+                        ProviderId = "claude",
+                        Status = QuotaStatus.Live,
+                        SourceTag = "Desktop",
+                        Primary = primary,
+                        Secondary = secondary,
+                        AllWindows = windows,
+                        Headline = string.Format("{0:0}% frei", primary.RemainingPercent),
+                        SourceDetail = "Claude Desktop (plan-usage-history.json)",
+                        LastUpdatedUtc = sampleUtc
+                    };
+                }
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static DateTime GetLatestClaudeLocalActivityUtc()
+        {
+            DateTime latest = DateTime.MinValue;
+            try
+            {
+                string dir = GetClaudeProjectsDir();
+                if (!Directory.Exists(dir)) return latest;
+                foreach (var sub in Directory.GetDirectories(dir))
+                {
+                    try
+                    {
+                        foreach (var f in Directory.GetFiles(sub, "*.jsonl"))
+                        {
+                            try
+                            {
+                                DateTime wt = File.GetLastWriteTimeUtc(f);
+                                if (wt > latest) latest = wt;
+                            }
+                            catch { }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return latest;
+        }
+
+        private static ProviderQuota TryReadClaudeDesktopPlanUsage(string appId, int maxAgeMinutes, out DateTime sampleUtc, out bool hasPausedHistory)
+        {
+            sampleUtc = DateTime.MinValue;
+            hasPausedHistory = false;
+            try
+            {
+                string path = FindClaudeDesktopPlanUsagePath();
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+
+                string json = ConfigManager.ReadAllTextShared(path);
+                var parsed = ParseClaudeDesktopPlanUsageJson(json, out sampleUtc);
+                if (parsed == null || sampleUtc == DateTime.MinValue) return null;
+
+                double ageMinutes = (DateTime.UtcNow - sampleUtc).TotalMinutes;
+                if (ageMinutes < 0) ageMinutes = 0;
+
+                if (ageMinutes > maxAgeMinutes)
+                {
+                    hasPausedHistory = true;
+                    return null;
+                }
+
+                // Claude Desktop polls plan-usage-history.json every 5-15m while active, but pauses after 24h without opening its tray.
+                // Detect pause honestly so we NEVER present an hour-old 100% snapshot as live!
+                DateTime latestLocalActUtc = GetLatestClaudeLocalActivityUtc();
+                bool newerLocalActivity = latestLocalActUtc > sampleUtc.AddMinutes(5);
+                bool isPaused = (ageMinutes > 25.0) || (ageMinutes > 10.0 && newerLocalActivity);
+
+                parsed.ProviderId = appId;
+                parsed.Status = isPaused ? QuotaStatus.Cached : QuotaStatus.Live;
+                parsed.SourceTag = isPaused ? L.T("Paused", "Pausiert") : "Desktop";
+                parsed.Footnote = isPaused
+                    ? L.F("Paused ({0}) · click Claude tray or Sign in", "Pausiert ({0}) · Claude-Tray öffnen oder Anmelden", FormatAge(sampleUtc))
+                    : null;
+                parsed.LastUpdatedUtc = sampleUtc;
+                return parsed;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public static string FindClaudeCliPath()
         {
             string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -1053,7 +1267,44 @@ namespace AgentMute
             {
                 try { if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c; } catch { }
             }
+            // Also check Claude Desktop's bundled claude.exe under %LOCALAPPDATA%\Claude-Data\*\claude-code\
+            try
+            {
+                string cdRoot = Path.Combine(localApp, "Claude-Data");
+                if (Directory.Exists(cdRoot))
+                {
+                    foreach (var pkgDir in Directory.GetDirectories(cdRoot))
+                    {
+                        string ccDir = Path.Combine(pkgDir, "claude-code");
+                        if (!Directory.Exists(ccDir)) continue;
+                        var exes = EnumerateFilesSafe(ccDir, "claude.exe");
+                        if (exes.Count > 0)
+                        {
+                            return exes.OrderByDescending(delegate(string p) { return File.GetLastWriteTimeUtc(p); }).First();
+                        }
+                    }
+                }
+            }
+            catch { }
             return null;
+        }
+
+        public static bool LaunchClaudeAuthLogin()
+        {
+            string cli = FindClaudeCliPath();
+            if (string.IsNullOrEmpty(cli)) return false;
+            try
+            {
+                Process.Start(new ProcessStartInfo(cli, "auth login --claudeai")
+                {
+                    UseShellExecute = true
+                });
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static string FindCodexCliPath()
@@ -1079,44 +1330,127 @@ namespace AgentMute
         {
             try
             {
-                var buf = new char[131072];
-                int read = Console.In.ReadBlock(buf, 0, buf.Length);
-                if (read <= 0) return false;
-                string raw = new string(buf, 0, read);
+                string raw;
+                using (var inStream = Console.OpenStandardInput())
+                using (var sr = new StreamReader(inStream, Encoding.UTF8, true, 4096))
+                {
+                    var buf = new char[524288];
+                    int total = 0;
+                    while (total < buf.Length)
+                    {
+                        int n = sr.Read(buf, total, buf.Length - total);
+                        if (n <= 0) break;
+                        total += n;
+                    }
+                    if (total <= 0) return false;
+                    raw = new string(buf, 0, total);
+                }
                 if (string.IsNullOrWhiteSpace(raw)) return false;
                 var parsed = ParseClaudeOAuthUsageJson(raw, "Statusline", true);
                 if (parsed == null) return false;
 
+                // Merge cleanly with any existing non-expired window so single-window statusLine payloads never erase 5h or 7d
+                DateTime prevBridgeWriteUtc;
+                var prevBridge = TryReadClaudeStatuslineBridge("claude", out prevBridgeWriteUtc);
+                QuotaWindow fiveWin = null;
+                QuotaWindow sevenWin = null;
+                if (parsed.AllWindows != null)
+                {
+                    foreach (var w in parsed.AllWindows)
+                    {
+                        if (w == null) continue;
+                        if (string.Equals(w.Label, "5h", StringComparison.OrdinalIgnoreCase)) fiveWin = w;
+                        else if (string.Equals(w.Label, "7d", StringComparison.OrdinalIgnoreCase)) sevenWin = w;
+                    }
+                }
+                if (prevBridge != null && prevBridge.AllWindows != null)
+                {
+                    foreach (var pw in prevBridge.AllWindows)
+                    {
+                        if (pw == null) continue;
+                        if (fiveWin == null && string.Equals(pw.Label, "5h", StringComparison.OrdinalIgnoreCase))
+                        {
+                            fiveWin = RollWindowIfExpired(pw);
+                        }
+                        else if (sevenWin == null && string.Equals(pw.Label, "7d", StringComparison.OrdinalIgnoreCase))
+                        {
+                            sevenWin = RollWindowIfExpired(pw);
+                        }
+                    }
+                }
+
                 // Persist ONLY sanitized rate-limit metrics (never raw workspace paths/session IDs)
                 var rateLimits = new Dictionary<string, object>();
-                if (parsed.Primary != null)
+                QuotaWindow primaryOut = fiveWin ?? parsed.Primary;
+                QuotaWindow secondaryOut = sevenWin ?? parsed.Secondary;
+                if (primaryOut != null)
                 {
                     rateLimits["five_hour"] = new Dictionary<string, object>
                     {
-                        { "used_percentage", parsed.Primary.UsedPercent },
-                        { "resets_at", parsed.Primary.ResetsAtUtc.HasValue ? parsed.Primary.ResetsAtUtc.Value.ToString("o", CultureInfo.InvariantCulture) : "" }
+                        { "used_percentage", primaryOut.UsedPercent },
+                        { "resets_at", primaryOut.ResetsAtUtc.HasValue ? primaryOut.ResetsAtUtc.Value.ToString("o", CultureInfo.InvariantCulture) : "" }
                     };
                 }
-                if (parsed.Secondary != null)
+                if (secondaryOut != null)
                 {
                     rateLimits["seven_day"] = new Dictionary<string, object>
                     {
-                        { "used_percentage", parsed.Secondary.UsedPercent },
-                        { "resets_at", parsed.Secondary.ResetsAtUtc.HasValue ? parsed.Secondary.ResetsAtUtc.Value.ToString("o", CultureInfo.InvariantCulture) : "" }
+                        { "used_percentage", secondaryOut.UsedPercent },
+                        { "resets_at", secondaryOut.ResetsAtUtc.HasValue ? secondaryOut.ResetsAtUtc.Value.ToString("o", CultureInfo.InvariantCulture) : "" }
                     };
                 }
                 var sanitized = new Dictionary<string, object> { { "rate_limits", rateLimits } };
                 ConfigManager.WriteFileAtomic(GetClaudeStatuslineBridgePath(), CreateSerializer().Serialize(sanitized));
 
-                string summary = parsed.Primary != null
-                    ? string.Format("Claude {0}: {1:0}% frei", parsed.Primary.Label, parsed.Primary.RemainingPercent)
+                string summary = primaryOut != null
+                    ? string.Format("Claude {0}: {1:0}% frei", primaryOut.Label, primaryOut.RemainingPercent)
                     : "Claude";
-                if (parsed.Secondary != null)
+                if (secondaryOut != null)
                 {
-                    summary += string.Format(" | {0}: {1:0}%", parsed.Secondary.Label, parsed.Secondary.RemainingPercent);
+                    summary += string.Format(" | {0}: {1:0}%", secondaryOut.Label, secondaryOut.RemainingPercent);
                 }
                 Console.WriteLine(summary);
                 return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool HasUsableClaudeCredentials(string rawCreds)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawCreds)) return false;
+                var root = CreateSerializer().DeserializeObject(rawCreds) as Dictionary<string, object>;
+                if (root == null) return false;
+                var oauth = GetDict(root, "claudeAiOauth") ?? GetDict(root, "oauth") ?? root;
+
+                string access = GetString(oauth, "accessToken") ?? GetString(oauth, "access_token");
+                string refresh = GetString(oauth, "refreshToken") ?? GetString(oauth, "refresh_token");
+                double? exp = GetDouble(oauth, "expiresAt") ?? GetDouble(oauth, "expires_at");
+                double? refExp = GetDouble(oauth, "refreshTokenExpiresAt") ?? GetDouble(oauth, "refresh_token_expires_at");
+
+                bool hasUsableRefresh = !string.IsNullOrWhiteSpace(refresh);
+                if (hasUsableRefresh && refExp.HasValue && refExp.Value > 1000000000)
+                {
+                    var refExpUtc = UnixTimeToUtc(refExp.Value);
+                    if (refExpUtc.HasValue && refExpUtc.Value <= DateTime.UtcNow)
+                    {
+                        hasUsableRefresh = false;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(access))
+                {
+                    if (!exp.HasValue || exp.Value <= 1000000000) return true;
+                    var expUtc = UnixTimeToUtc(exp.Value);
+                    if (expUtc.HasValue && expUtc.Value > DateTime.UtcNow) return true;
+                    return hasUsableRefresh;
+                }
+
+                return hasUsableRefresh;
             }
             catch
             {
@@ -1134,27 +1468,27 @@ namespace AgentMute
             if (!string.IsNullOrWhiteSpace(envTok))
             {
                 string t = envTok.Trim();
-                if (t.StartsWith("{"))
+                string envCandidate = t.StartsWith("{")
+                    ? t
+                    : ("{\"accessToken\":\"" + t.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}");
+                if (HasUsableClaudeCredentials(envCandidate))
                 {
-                    rawJson = t;
+                    rawJson = envCandidate;
+                    sourceLabel = "env:CLAUDE_CODE_OAUTH_TOKEN";
+                    return true;
                 }
-                else
-                {
-                    rawJson = "{\"accessToken\":\"" + t.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}";
-                }
-                sourceLabel = "env:CLAUDE_CODE_OAUTH_TOKEN";
-                return true;
             }
 
-            // 1. Check .credentials.json in CLAUDE_CONFIG_DIR or ~/.claude
+            // 1. Check .credentials.json in CLAUDE_CONFIG_DIR or ~/.claude (skip empty/logged-out placeholders!)
             string credPath = GetClaudeCredentialsPath();
             if (File.Exists(credPath))
             {
                 try
                 {
-                    rawJson = ConfigManager.ReadAllTextShared(credPath);
-                    if (!string.IsNullOrWhiteSpace(rawJson))
+                    string fileCandidate = ConfigManager.ReadAllTextShared(credPath);
+                    if (HasUsableClaudeCredentials(fileCandidate))
                     {
+                        rawJson = fileCandidate;
                         sourceLabel = credPath;
                         return true;
                     }
@@ -1167,7 +1501,7 @@ namespace AgentMute
             // 2. Check WSL distros (`\\wsl.localhost\<distro>\home\*\.claude\.credentials.json`)
             string wslRaw;
             string wslLabel;
-            if (TryLoadWslClaudeCredentials(out wslRaw, out wslLabel))
+            if (TryLoadWslClaudeCredentials(out wslRaw, out wslLabel) && HasUsableClaudeCredentials(wslRaw))
             {
                 rawJson = wslRaw;
                 sourceLabel = wslLabel;
@@ -1253,9 +1587,66 @@ namespace AgentMute
         private static bool IsCachedQuotaFreshForFallback(ProviderQuota cached)
         {
             if (cached == null || cached.Primary == null) return false;
-            if ((DateTime.UtcNow - cached.LastUpdatedUtc).TotalHours >= 3.0) return false;
-            if (cached.Primary.ResetsAtUtc.HasValue && cached.Primary.ResetsAtUtc.Value <= DateTime.UtcNow) return false;
-            return true;
+            if ((DateTime.UtcNow - cached.LastUpdatedUtc).TotalHours < 24.0) return true;
+            if (cached.Secondary != null && cached.Secondary.ResetsAtUtc.HasValue && cached.Secondary.ResetsAtUtc.Value > DateTime.UtcNow) return true;
+            return false;
+        }
+
+        private static QuotaWindow RollWindowIfExpired(QuotaWindow w)
+        {
+            if (w == null) return null;
+            var copy = w.DeepClone();
+            if (copy.ResetsAtUtc.HasValue && copy.ResetsAtUtc.Value <= DateTime.UtcNow)
+            {
+                copy.UsedPercent = 0;
+                copy.RemainingPercent = 100;
+            }
+            return copy;
+        }
+
+        private static ProviderQuota CloneCachedQuotaWithRollover(ProviderQuota cached, string appId, string sourceTag, string footnote, DateTime? nextRetryUtc)
+        {
+            var copy = cached.DeepClone();
+            copy.ProviderId = appId;
+            copy.Status = QuotaStatus.Cached;
+            copy.SourceTag = sourceTag;
+            copy.Primary = RollWindowIfExpired(copy.Primary);
+            copy.Secondary = RollWindowIfExpired(copy.Secondary);
+            if (copy.AllWindows != null)
+            {
+                for (int i = 0; i < copy.AllWindows.Count; i++)
+                {
+                    copy.AllWindows[i] = RollWindowIfExpired(copy.AllWindows[i]);
+                }
+            }
+            if (copy.Primary != null)
+            {
+                copy.Headline = string.Format("{0:0}% frei", copy.Primary.RemainingPercent);
+            }
+            copy.Footnote = footnote;
+            copy.NextRetryUtc = nextRetryUtc;
+            return copy;
+        }
+
+        private static bool HasUnexpiredClaudeAccessToken(string rawCreds)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawCreds)) return false;
+                var root = CreateSerializer().DeserializeObject(rawCreds) as Dictionary<string, object>;
+                if (root == null) return false;
+                var oauth = GetDict(root, "claudeAiOauth") ?? GetDict(root, "oauth") ?? root;
+                string tok = GetString(oauth, "accessToken") ?? GetString(oauth, "access_token");
+                if (string.IsNullOrWhiteSpace(tok)) return false;
+                double? exp = GetDouble(oauth, "expiresAt") ?? GetDouble(oauth, "expires_at");
+                if (!exp.HasValue || exp.Value <= 1000000000) return true;
+                var expUtc = UnixTimeToUtc(exp.Value);
+                return expUtc.HasValue && expUtc.Value > DateTime.UtcNow.AddSeconds(30);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static bool TryInstallClaudeStatuslineHook(string exePath, out string message)
@@ -1281,7 +1672,7 @@ namespace AgentMute
                     {
                         root = serializer.DeserializeObject(existing) as Dictionary<string, object>;
                     }
-                    try { File.Copy(settingsPath, settingsPath + ".agentmute.bak", true); } catch { }
+                    try { File.Copy(settingsPath, settingsPath + ".aioverseer.bak", true); } catch { }
                 }
                 if (root == null) root = new Dictionary<string, object>();
 
@@ -1320,6 +1711,47 @@ namespace AgentMute
             }
         }
 
+        /// <summary>
+        /// Automatically repairs an existing AIOverseer/AgentMute --ingest-claude-statusline entry in ~/.claude/settings.json
+        /// when the user upgrades or moves AIOverseer.exe (never touches custom user statusLine commands).
+        /// </summary>
+        public static void MigrateClaudeStatuslineHookIfNeeded(string exePath)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(exePath)) return;
+                string settingsPath = Path.Combine(GetClaudeConfigDir(), "settings.json");
+                if (!File.Exists(settingsPath)) return;
+
+                string existing = ConfigManager.ReadAllTextShared(settingsPath);
+                if (string.IsNullOrWhiteSpace(existing) ||
+                    existing.IndexOf("--ingest-claude-statusline", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    return;
+                }
+
+                var serializer = CreateSerializer();
+                var root = serializer.DeserializeObject(existing) as Dictionary<string, object>;
+                if (root == null) return;
+
+                var existingSl = GetDict(root, "statusLine");
+                if (existingSl == null) return;
+                string existingCmd = GetString(existingSl, "command") ?? "";
+                if (existingCmd.IndexOf("--ingest-claude-statusline", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+                string desiredCmd = "\"" + exePath.Trim().Trim('"') + "\" --ingest-claude-statusline";
+                if (string.Equals(existingCmd.Trim(), desiredCmd, StringComparison.OrdinalIgnoreCase)) return;
+
+                existingSl["type"] = "command";
+                existingSl["command"] = desiredCmd;
+                root["statusLine"] = existingSl;
+                ConfigManager.WriteFileAtomic(settingsPath, ConfigManager.FormatJson(serializer.Serialize(root)));
+            }
+            catch
+            {
+            }
+        }
+
         private async Task<ProviderQuota> FetchClaudeAsync(string appId, bool liveFetchEnabled, bool forceRefresh)
         {
             var cached = GetCached(appId);
@@ -1331,21 +1763,45 @@ namespace AgentMute
                 : null;
             bool freshCache = IsCachedQuotaFreshForFallback(cached);
 
-            // 1. Optional local statusline bridge JSON (zero API calls, 0 rate limits, zero token expiry)
-            var bridgeQuota = TryReadClaudeStatuslineBridge(appId);
-            if (bridgeQuota != null)
+            // 1. Local statusline bridge JSON (zero API calls, 0 rate limits, exact resets_at)
+            DateTime bridgeWriteUtc;
+            var bridgeQuota = TryReadClaudeStatuslineBridge(appId, out bridgeWriteUtc);
+            if (bridgeQuota != null && (DateTime.UtcNow - bridgeWriteUtc).TotalMinutes <= 15.0)
             {
                 if (preservedBackoff.HasValue) bridgeQuota.NextRetryUtc = preservedBackoff;
                 return bridgeQuota;
             }
 
-            // 2. OAuth usage API with strict cooldown + 429 Retry-After protection
+            // Also inspect Claude Desktop's plaintext plan-usage-history.json (zero credentials, zero decryption!)
+            DateTime desktopSampleUtc;
+            bool hasPausedDesktopHistory;
+            var desktopQuota = TryReadClaudeDesktopPlanUsage(appId, 240, out desktopSampleUtc, out hasPausedDesktopHistory);
+
+            // 2. OAuth usage API with strict 15-min cooldown + 429 Retry-After protection (never spams Anthropic!)
             string rawCreds;
             string credSource;
             if (liveFetchEnabled && TryLoadClaudeCredentialsRaw(out rawCreds, out credSource))
             {
+                bool hasLiveToken = HasUnexpiredClaudeAccessToken(rawCreds);
+                bool credFileNewer = false;
+                try
+                {
+                    if (!string.IsNullOrEmpty(credSource) && File.Exists(credSource) && cached != null)
+                    {
+                        credFileNewer = File.GetLastWriteTimeUtc(credSource) > cached.LastUpdatedUtc.AddSeconds(-2);
+                    }
+                }
+                catch { }
+                if (preservedBackoff.HasValue && hasLiveToken && (!is429Backoff || credFileNewer || cached == null || cached.Primary == null))
+                {
+                    preservedBackoff = null;
+                    _claudeRefreshBackoffUntilUtc = DateTime.MinValue;
+                }
+
+                // Anthropic throttles /api/oauth/usage when polled faster than every 15 minutes
                 bool withinCooldown = !forceRefresh && freshCache && cached.Status == QuotaStatus.Live &&
-                                      (DateTime.UtcNow - cached.LastUpdatedUtc).TotalMinutes < 5;
+                                      !string.Equals(cached.SourceTag, "Desktop", StringComparison.OrdinalIgnoreCase) &&
+                                      (DateTime.UtcNow - cached.LastUpdatedUtc).TotalMinutes < 15;
                 if (withinCooldown)
                 {
                     return cached;
@@ -1361,70 +1817,45 @@ namespace AgentMute
                     if (live != null && (live.Status == QuotaStatus.RateLimited || live.Status == QuotaStatus.Error))
                     {
                         preservedBackoff = live.NextRetryUtc;
-                        if (freshCache)
-                        {
-                            var copy = cached.DeepClone();
-                            copy.ProviderId = appId;
-                            copy.Status = QuotaStatus.Cached;
-                            copy.SourceTag = live.Status == QuotaStatus.RateLimited ? "Cache (429)" : "Cache";
-                            copy.NextRetryUtc = preservedBackoff;
-                            copy.Footnote = live.Footnote ?? L.T("Rate-limit cooldown active", "Rate-Limit-Schutz aktiv");
-                            return copy;
-                        }
-                        // Never display stale/expired 0% from hours/days ago: fall back to fresh local Claude activity!
-                        var localActivity = ReadClaudeLocalActivitySummary(appId);
-                        if (localActivity != null)
-                        {
-                            localActivity.NextRetryUtc = preservedBackoff;
-                            localActivity.Footnote = (live.Status == QuotaStatus.RateLimited ? "API 429 · " : (L.T("Auth expired · ", "Login abgelaufen · "))) + (localActivity.Footnote ?? "");
-                            return localActivity;
-                        }
-                        return live;
-                    }
-                }
-                else
-                {
-                    // Inside active backoff window: NEVER wipe NextRetryUtc, and NEVER show stale expired 0%!
-                    if (freshCache)
-                    {
-                        var copy = cached.DeepClone();
-                        copy.ProviderId = appId;
-                        copy.NextRetryUtc = preservedBackoff;
-                        return copy;
-                    }
-                    var localDuringBackoff = ReadClaudeLocalActivitySummary(appId);
-                    if (localDuringBackoff != null)
-                    {
-                        localDuringBackoff.NextRetryUtc = preservedBackoff;
-                        localDuringBackoff.Footnote = L.T("Auth/Cooldown · ", "Login/Pause · ") + (localDuringBackoff.Footnote ?? "");
-                        return localDuringBackoff;
-                    }
-                    if (cached != null)
-                    {
-                        var copy = cached.DeepClone();
-                        copy.ProviderId = appId;
-                        copy.NextRetryUtc = preservedBackoff;
-                        return copy;
                     }
                 }
             }
 
-            // 3. Offline local Claude Code session activity telemetry
-            var local = ReadClaudeLocalActivitySummary(appId);
+            // 3. Real Anthropic 5h/7d % from Claude Desktop (plan-usage-history.json) or older Statusline bridge
+            if (desktopQuota != null && bridgeQuota != null)
+            {
+                var chosen = (bridgeWriteUtc >= desktopSampleUtc.AddMinutes(-15)) ? bridgeQuota : desktopQuota;
+                if (preservedBackoff.HasValue) chosen.NextRetryUtc = preservedBackoff;
+                return chosen;
+            }
+            if (desktopQuota != null)
+            {
+                if (preservedBackoff.HasValue) desktopQuota.NextRetryUtc = preservedBackoff;
+                return desktopQuota;
+            }
+            if (bridgeQuota != null)
+            {
+                if (preservedBackoff.HasValue) bridgeQuota.NextRetryUtc = preservedBackoff;
+                return bridgeQuota;
+            }
+
+            // 4. Preserve real cached Anthropic % (up to 24h, rolling expired 5h window cleanly to 100%)
+            if (freshCache && !string.Equals(cached.SourceTag, "Desktop", StringComparison.OrdinalIgnoreCase))
+            {
+                return CloneCachedQuotaWithRollover(
+                    cached,
+                    appId,
+                    is429Backoff ? "Cache (429)" : "Cache",
+                    cached.Footnote ?? L.T("Cached live quota", "Gecachte Live-Quota"),
+                    preservedBackoff);
+            }
+
+            // 5. Honest local activity fallback (NEVER fabricate inaccurate % numbers!)
+            var local = ReadClaudeLocalActivitySummary(appId, hasPausedDesktopHistory);
             if (local != null)
             {
                 if (preservedBackoff.HasValue) local.NextRetryUtc = preservedBackoff;
                 return local;
-            }
-
-            if (freshCache)
-            {
-                var copy = cached.DeepClone();
-                copy.ProviderId = appId;
-                copy.Status = QuotaStatus.Cached;
-                copy.SourceTag = "Cache";
-                if (preservedBackoff.HasValue) copy.NextRetryUtc = preservedBackoff;
-                return copy;
             }
 
             return new ProviderQuota
@@ -1433,20 +1864,26 @@ namespace AgentMute
                 Status = QuotaStatus.NotConfigured,
                 SourceTag = "Web",
                 Headline = "Claude Desktop / Web",
-                Footnote = L.T("Use Claude Code / Statusline or open Usage", "Für Live-Quota: Claude Code anmelden oder Usage öffnen"),
+                Footnote = hasPausedDesktopHistory
+                    ? L.T("Click Sign in (claude auth login) or open Claude Desktop tray for live 5h/7d %", "Anmelden (claude auth login) oder Claude-Tray öffnen für Live-5h/7d-%")
+                    : L.T("Log in once via 'claude auth login' for exact live 5h/7d %", "Einmalig per 'claude auth login' anmelden für exakte Live-5h/7d-%"),
+                StripTopText = "--%",
+                StripBottomText = "--%",
                 NextRetryUtc = preservedBackoff,
                 LastUpdatedUtc = DateTime.UtcNow
             };
         }
 
-        private static ProviderQuota TryReadClaudeStatuslineBridge(string appId)
+        private static ProviderQuota TryReadClaudeStatuslineBridge(string appId, out DateTime fileWriteUtc)
         {
+            fileWriteUtc = DateTime.MinValue;
             try
             {
                 string path = GetClaudeStatuslineBridgePath();
                 if (!File.Exists(path)) return null;
                 var fi = new FileInfo(path);
-                if ((DateTime.UtcNow - fi.LastWriteTimeUtc).TotalHours > 6) return null;
+                fileWriteUtc = fi.LastWriteTimeUtc;
+                if ((DateTime.UtcNow - fi.LastWriteTimeUtc).TotalHours > 24) return null;
 
                 string json = ConfigManager.ReadAllTextShared(path);
                 var parsed = ParseClaudeOAuthUsageJson(json, "Statusline", true);
@@ -1460,18 +1897,27 @@ namespace AgentMute
         }
 
         private const string ClaudeOAuthClientId = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
+        private const string ClaudeCliUserAgent = "claude-code/2.1.353";
         private static readonly SemaphoreSlim ClaudeRefreshLock = new SemaphoreSlim(1, 1);
-        private static DateTime _lastClaudeRefreshFailUtc = DateTime.MinValue;
+        private static DateTime _claudeRefreshBackoffUntilUtc = DateTime.MinValue;
 
-        private static async Task<string> TryRefreshClaudeOAuthTokenAsync(string credSource, bool forceEvenIfNotExpired)
+        private class ClaudeTokenRefreshResult
         {
-            if (string.IsNullOrWhiteSpace(credSource)) return null;
+            public string AccessToken;
+            public bool WasRateLimited;
+            public int RetryAfterSeconds;
+        }
+
+        private static async Task<ClaudeTokenRefreshResult> TryRefreshClaudeOAuthTokenAsync(string credSource, bool forceEvenIfNotExpired)
+        {
+            var empty = new ClaudeTokenRefreshResult();
+            if (string.IsNullOrWhiteSpace(credSource)) return empty;
             if (credSource.StartsWith("wsl:", StringComparison.OrdinalIgnoreCase) ||
                 credSource.StartsWith("env:", StringComparison.OrdinalIgnoreCase))
             {
-                return null;
+                return empty;
             }
-            if (!File.Exists(credSource)) return null;
+            if (!File.Exists(credSource)) return empty;
 
             await ClaudeRefreshLock.WaitAsync().ConfigureAwait(false);
             Mutex crossProc = null;
@@ -1494,11 +1940,11 @@ namespace AgentMute
 
                 // Re-read fresh from disk inside lock in case Claude Code CLI just rotated the token!
                 string latestRaw = ConfigManager.ReadAllTextShared(credSource);
-                if (string.IsNullOrWhiteSpace(latestRaw)) return null;
+                if (string.IsNullOrWhiteSpace(latestRaw)) return empty;
 
                 var serializer = CreateSerializer();
                 var root = serializer.DeserializeObject(latestRaw) as Dictionary<string, object>;
-                if (root == null) return null;
+                if (root == null) return empty;
 
                 var oauth = GetDict(root, "claudeAiOauth") ?? GetDict(root, "oauth");
                 var target = oauth ?? root;
@@ -1509,37 +1955,28 @@ namespace AgentMute
                 double? refExpVal = GetDouble(target, "refreshTokenExpiresAt") ?? GetDouble(target, "refresh_token_expires_at");
 
                 DateTime? expUtc = (expVal.HasValue && expVal.Value > 1000000000) ? UnixTimeToUtc(expVal.Value) : null;
-                if (!forceEvenIfNotExpired && expUtc.HasValue)
+                if (!forceEvenIfNotExpired && !string.IsNullOrWhiteSpace(curAccess) && expUtc.HasValue)
                 {
                     // Already refreshed by Claude Code CLI in the meantime -> use it directly!
                     if (expUtc.Value > DateTime.UtcNow.AddSeconds(30))
                     {
-                        return curAccess;
-                    }
-                    // Give active Claude Code CLI turns a 30s grace window right at expiry to rotate first
-                    if (expUtc.Value > DateTime.UtcNow.AddSeconds(-30))
-                    {
-                        return null;
+                        _claudeRefreshBackoffUntilUtc = DateTime.MinValue;
+                        return new ClaudeTokenRefreshResult { AccessToken = curAccess };
                     }
                 }
 
-                if (string.IsNullOrWhiteSpace(refreshTok)) return null;
+                if (string.IsNullOrWhiteSpace(refreshTok)) return empty;
                 if (refExpVal.HasValue && refExpVal.Value > 1000000000)
                 {
                     var refExpUtc = UnixTimeToUtc(refExpVal.Value);
-                    if (refExpUtc.HasValue && refExpUtc.Value <= DateTime.UtcNow) return null;
+                    if (refExpUtc.HasValue && refExpUtc.Value <= DateTime.UtcNow) return empty;
                 }
 
-                if ((DateTime.UtcNow - _lastClaudeRefreshFailUtc).TotalMinutes < 5)
+                if (DateTime.UtcNow < _claudeRefreshBackoffUntilUtc)
                 {
-                    return null;
+                    int remSec = Math.Max(60, (int)(_claudeRefreshBackoffUntilUtc - DateTime.UtcNow).TotalSeconds);
+                    return new ClaudeTokenRefreshResult { WasRateLimited = true, RetryAfterSeconds = remSec };
                 }
-
-                string[] endpoints = new string[]
-                {
-                    "https://platform.claude.com/v1/oauth/token",
-                    "https://console.anthropic.com/v1/oauth/token"
-                };
 
                 var payloadObj = new Dictionary<string, object>
                 {
@@ -1547,7 +1984,27 @@ namespace AgentMute
                     { "refresh_token", refreshTok },
                     { "client_id", ClaudeOAuthClientId }
                 };
+
+                // Include original scopes if stored in .credentials.json
+                object scopesObj;
+                if (target.TryGetValue("scopes", out scopesObj) && scopesObj is IEnumerable && !(scopesObj is string))
+                {
+                    var scList = new List<string>();
+                    foreach (var s in (IEnumerable)scopesObj)
+                    {
+                        if (s != null && !string.IsNullOrWhiteSpace(s.ToString())) scList.Add(s.ToString().Trim());
+                    }
+                    if (scList.Count > 0) payloadObj["scope"] = string.Join(" ", scList);
+                }
+
                 string payloadJson = serializer.Serialize(payloadObj);
+
+                // Single primary endpoint; STOP IMMEDIATELY on 429 so we NEVER amplify rate limits!
+                string[] endpoints = new string[]
+                {
+                    "https://platform.claude.com/v1/oauth/token",
+                    "https://console.anthropic.com/v1/oauth/token"
+                };
 
                 foreach (var url in endpoints)
                 {
@@ -1556,6 +2013,7 @@ namespace AgentMute
                         using (var req = new HttpRequestMessage(HttpMethod.Post, url))
                         {
                             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                            req.Headers.TryAddWithoutValidation("User-Agent", ClaudeCliUserAgent);
                             req.Content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
                             using (var resp = await Http.SendAsync(req).ConfigureAwait(false))
                             {
@@ -1579,15 +2037,22 @@ namespace AgentMute
                                         }
 
                                         ConfigManager.WriteFileAtomic(credSource, serializer.Serialize(root));
-                                        _lastClaudeRefreshFailUtc = DateTime.MinValue;
-                                        return newAccess;
+                                        _claudeRefreshBackoffUntilUtc = DateTime.MinValue;
+                                        return new ClaudeTokenRefreshResult { AccessToken = newAccess };
                                     }
                                 }
                                 int sc = (int)resp.StatusCode;
+                                if (sc == 429)
+                                {
+                                    // Stop immediately on 429 and back off at least 20 minutes so Anthropic clears the throttle!
+                                    int waitSec = ParseRetryAfterSeconds(resp.Headers.RetryAfter, 1200, 7200);
+                                    _claudeRefreshBackoffUntilUtc = DateTime.UtcNow.AddSeconds(waitSec);
+                                    return new ClaudeTokenRefreshResult { WasRateLimited = true, RetryAfterSeconds = waitSec };
+                                }
                                 if (sc == 400 || sc == 401 || sc == 403)
                                 {
-                                    // Invalid/revoked grant — stop immediately, don't retry other host
-                                    break;
+                                    _claudeRefreshBackoffUntilUtc = DateTime.UtcNow.AddMinutes(15);
+                                    return empty;
                                 }
                             }
                         }
@@ -1597,13 +2062,13 @@ namespace AgentMute
                     }
                 }
 
-                _lastClaudeRefreshFailUtc = DateTime.UtcNow;
-                return null;
+                _claudeRefreshBackoffUntilUtc = DateTime.UtcNow.AddMinutes(15);
+                return empty;
             }
             catch
             {
-                _lastClaudeRefreshFailUtc = DateTime.UtcNow;
-                return null;
+                _claudeRefreshBackoffUntilUtc = DateTime.UtcNow.AddMinutes(15);
+                return empty;
             }
             finally
             {
@@ -1629,46 +2094,71 @@ namespace AgentMute
                 if (root == null) return null;
 
                 string token = null;
+                string refreshTok = null;
                 double? expiresAt = null;
                 var oauth = GetDict(root, "claudeAiOauth") ?? GetDict(root, "oauth");
                 if (oauth != null)
                 {
                     token = GetString(oauth, "accessToken") ?? GetString(oauth, "access_token");
+                    refreshTok = GetString(oauth, "refreshToken") ?? GetString(oauth, "refresh_token");
                     expiresAt = GetDouble(oauth, "expiresAt") ?? GetDouble(oauth, "expires_at");
                 }
                 if (string.IsNullOrEmpty(token))
                 {
                     token = GetString(root, "accessToken") ?? GetString(root, "access_token");
                 }
-                if (string.IsNullOrEmpty(token)) return null;
+                if (string.IsNullOrEmpty(refreshTok))
+                {
+                    refreshTok = GetString(root, "refreshToken") ?? GetString(root, "refresh_token");
+                }
+                if (string.IsNullOrEmpty(token) && string.IsNullOrEmpty(refreshTok)) return null;
 
-                // Automatically refresh expired OAuth access token via standard OAuth 2.0 refresh_token grant
+                // Automatically refresh missing or expired OAuth access token via standard OAuth 2.0 refresh_token grant
                 // and persist the rotated token atomically back to ~/.claude/.credentials.json (zero re-login needed!).
                 bool alreadyRefreshed = false;
-                if (expiresAt.HasValue && expiresAt.Value > 1000000000)
+                bool needsRefresh = string.IsNullOrEmpty(token);
+                if (!needsRefresh && expiresAt.HasValue && expiresAt.Value > 1000000000)
                 {
                     var expUtc = UnixTimeToUtc(expiresAt.Value);
                     if (expUtc.HasValue && expUtc.Value <= DateTime.UtcNow)
                     {
-                        string refreshed = await TryRefreshClaudeOAuthTokenAsync(credSource, false).ConfigureAwait(false);
-                        if (!string.IsNullOrEmpty(refreshed))
+                        needsRefresh = true;
+                    }
+                }
+                if (needsRefresh)
+                {
+                    var refRes = await TryRefreshClaudeOAuthTokenAsync(credSource, false).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(refRes.AccessToken))
+                    {
+                        token = refRes.AccessToken;
+                        alreadyRefreshed = true;
+                    }
+                    else if (refRes.WasRateLimited)
+                    {
+                        int waitSec = Math.Max(1200, refRes.RetryAfterSeconds);
+                        return new ProviderQuota
                         {
-                            token = refreshed;
-                            alreadyRefreshed = true;
-                        }
-                        else
+                            ProviderId = appId,
+                            Status = QuotaStatus.RateLimited,
+                            SourceTag = "429",
+                            Headline = L.T("OAuth refresh cooldown", "OAuth-Pause aktiv"),
+                            Footnote = L.F("Retry in {0}m · Tip: Statusline hook avoids 429s", "Retry in {0} Min · Tipp: Statusline-Hook umgeht 429s", Math.Max(1, waitSec / 60)),
+                            NextRetryUtc = DateTime.UtcNow.AddSeconds(waitSec),
+                            LastUpdatedUtc = DateTime.UtcNow
+                        };
+                    }
+                    else
+                    {
+                        return new ProviderQuota
                         {
-                            return new ProviderQuota
-                            {
-                                ProviderId = appId,
-                                Status = QuotaStatus.Error,
-                                SourceTag = "Auth",
-                                Headline = L.T("Claude token expired", "Claude-Token abgelaufen"),
-                                Footnote = L.T("Sign in via Claude CLI (claude auth login)", "Kurz via Claude CLI anmelden (claude auth login)"),
-                                NextRetryUtc = DateTime.UtcNow.AddMinutes(10),
-                                LastUpdatedUtc = DateTime.UtcNow
-                            };
-                        }
+                            ProviderId = appId,
+                            Status = QuotaStatus.Error,
+                            SourceTag = "Auth",
+                            Headline = L.T("Claude token expired", "Claude-Token abgelaufen"),
+                            Footnote = L.T("Sign in via Claude CLI (claude auth login)", "Kurz via Claude CLI anmelden (claude auth login)"),
+                            NextRetryUtc = DateTime.UtcNow.AddMinutes(15),
+                            LastUpdatedUtc = DateTime.UtcNow
+                        };
                     }
                 }
 
@@ -1678,6 +2168,7 @@ namespace AgentMute
                     {
                         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                         req.Headers.TryAddWithoutValidation("anthropic-beta", "oauth-2025-04-20");
+                        req.Headers.TryAddWithoutValidation("User-Agent", ClaudeCliUserAgent);
                         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
                         using (var resp = await Http.SendAsync(req).ConfigureAwait(false))
@@ -1699,12 +2190,26 @@ namespace AgentMute
                             }
                             if ((code == 401 || code == 403) && attempt == 0 && !alreadyRefreshed)
                             {
-                                string refreshed = await TryRefreshClaudeOAuthTokenAsync(credSource, true).ConfigureAwait(false);
-                                if (!string.IsNullOrEmpty(refreshed))
+                                var refRes = await TryRefreshClaudeOAuthTokenAsync(credSource, true).ConfigureAwait(false);
+                                if (!string.IsNullOrEmpty(refRes.AccessToken))
                                 {
-                                    token = refreshed;
+                                    token = refRes.AccessToken;
                                     alreadyRefreshed = true;
                                     continue;
+                                }
+                                if (refRes.WasRateLimited)
+                                {
+                                    int waitSec = Math.Max(1200, refRes.RetryAfterSeconds);
+                                    return new ProviderQuota
+                                    {
+                                        ProviderId = appId,
+                                        Status = QuotaStatus.RateLimited,
+                                        SourceTag = "429",
+                                        Headline = L.T("OAuth refresh cooldown", "OAuth-Pause aktiv"),
+                                        Footnote = L.F("Retry in {0}m", "Retry in {0} Min", Math.Max(1, waitSec / 60)),
+                                        NextRetryUtc = DateTime.UtcNow.AddSeconds(waitSec),
+                                        LastUpdatedUtc = DateTime.UtcNow
+                                    };
                                 }
                             }
                             if (code == 401 || code == 403)
@@ -1813,87 +2318,102 @@ namespace AgentMute
             };
         }
 
-        private static ProviderQuota ReadClaudeLocalActivitySummary(string appId)
+        private class ClaudeLocalUsageStats
+        {
+            public int Msgs5h;
+            public int Msgs7d;
+            public long Tokens5h;
+            public long Tokens7d;
+        }
+
+        private static ClaudeLocalUsageStats ScanClaudeLocalUsageStats()
+        {
+            string dir = GetClaudeProjectsDir();
+            if (!Directory.Exists(dir)) return null;
+
+            DateTime now = DateTime.UtcNow;
+            DateTime cutoff7d = now.AddDays(-7);
+            DateTime cutoff5h = now.AddHours(-5);
+
+            var files = EnumerateFilesSafe(dir, "*.jsonl")
+                .Select(delegate(string f) { return new FileInfo(f); })
+                .Where(delegate(FileInfo fi) { return fi.LastWriteTimeUtc >= cutoff7d; })
+                .OrderByDescending(delegate(FileInfo fi) { return fi.LastWriteTimeUtc; })
+                .Take(45)
+                .ToList();
+
+            if (files.Count == 0) return null;
+
+            var stats = new ClaudeLocalUsageStats();
+            var seenMessageIds = new HashSet<string>(StringComparer.Ordinal);
+            var serializer = CreateSerializer();
+
+            foreach (var fi in files)
+            {
+                var lines = ReadTailLines(fi.FullName, 327680);
+                foreach (var line in lines)
+                {
+                    if (line.IndexOf("\"usage\"", StringComparison.Ordinal) < 0) continue;
+                    try
+                    {
+                        var obj = serializer.DeserializeObject(line) as Dictionary<string, object>;
+                        if (obj == null) continue;
+                        DateTime? ts = ParseIsoDate(GetString(obj, "timestamp"));
+                        if (!ts.HasValue || ts.Value < cutoff7d) continue;
+
+                        var msg = GetDict(obj, "message");
+                        string msgId = msg != null ? GetString(msg, "id") : null;
+                        if (!string.IsNullOrEmpty(msgId) && !seenMessageIds.Add(msgId)) continue;
+
+                        var usage = (msg != null ? GetDict(msg, "usage") : null) ?? GetDict(obj, "usage");
+                        if (usage == null) continue;
+
+                        double tokD = Math.Max(0, GetDouble(usage, "input_tokens") ?? 0) +
+                                      Math.Max(0, GetDouble(usage, "output_tokens") ?? 0) +
+                                      Math.Max(0, GetDouble(usage, "cache_creation_input_tokens") ?? 0) +
+                                      Math.Max(0, GetDouble(usage, "cache_read_input_tokens") ?? 0);
+                        long tok = tokD >= long.MaxValue ? long.MaxValue / 4 : (long)tokD;
+
+                        stats.Msgs7d++;
+                        stats.Tokens7d += tok;
+                        if (ts.Value >= cutoff5h)
+                        {
+                            stats.Msgs5h++;
+                            stats.Tokens5h += tok;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            return stats.Msgs7d > 0 ? stats : null;
+        }
+
+        private static ProviderQuota ReadClaudeLocalActivitySummary(string appId, bool hasPausedDesktopHistory)
         {
             try
             {
-                string dir = GetClaudeProjectsDir();
-                if (!Directory.Exists(dir)) return null;
+                var stats = ScanClaudeLocalUsageStats();
+                if (stats == null) return null;
 
-                DateTime now = DateTime.UtcNow;
-                DateTime cutoff7d = now.AddDays(-7);
-                DateTime cutoff5h = now.AddHours(-5);
-
-                var files = EnumerateFilesSafe(dir, "*.jsonl")
-                    .Select(delegate(string f) { return new FileInfo(f); })
-                    .Where(delegate(FileInfo fi) { return fi.LastWriteTimeUtc >= cutoff7d; })
-                    .OrderByDescending(delegate(FileInfo fi) { return fi.LastWriteTimeUtc; })
-                    .Take(35)
-                    .ToList();
-
-                if (files.Count == 0) return null;
-
-                int msgs5h = 0;
-                int msgs7d = 0;
-                long tokens5h = 0;
-                long tokens7d = 0;
-                var seenMessageIds = new HashSet<string>(StringComparer.Ordinal);
-
-                var serializer = CreateSerializer();
-                foreach (var fi in files)
-                {
-                    var lines = ReadTailLines(fi.FullName, 262144);
-                    foreach (var line in lines)
-                    {
-                        if (line.IndexOf("\"usage\"", StringComparison.Ordinal) < 0) continue;
-                        try
-                        {
-                            var obj = serializer.DeserializeObject(line) as Dictionary<string, object>;
-                            if (obj == null) continue;
-                            DateTime? ts = ParseIsoDate(GetString(obj, "timestamp"));
-                            if (!ts.HasValue || ts.Value < cutoff7d) continue;
-
-                            var msg = GetDict(obj, "message");
-                            string msgId = msg != null ? GetString(msg, "id") : null;
-                            if (!string.IsNullOrEmpty(msgId) && !seenMessageIds.Add(msgId)) continue;
-
-                            var usage = (msg != null ? GetDict(msg, "usage") : null) ?? GetDict(obj, "usage");
-                            if (usage == null) continue;
-
-                            double tokD = Math.Max(0, GetDouble(usage, "input_tokens") ?? 0) +
-                                          Math.Max(0, GetDouble(usage, "output_tokens") ?? 0) +
-                                          Math.Max(0, GetDouble(usage, "cache_read_input_tokens") ?? 0) +
-                                          Math.Max(0, GetDouble(usage, "cache_creation_input_tokens") ?? 0);
-                            long tok = tokD >= long.MaxValue ? long.MaxValue / 4 : (long)tokD;
-
-                            msgs7d++;
-                            tokens7d += tok;
-                            if (ts.Value >= cutoff5h)
-                            {
-                                msgs5h++;
-                                tokens5h += tok;
-                            }
-                        }
-                        catch
-                        {
-                        }
-                    }
-                }
-
-                if (msgs7d == 0) return null;
-
-                string topShort = tokens5h > 0 ? FormatCompactTokens(tokens5h) : (msgs5h > 0 ? (msgs5h + "t") : "0t");
-                string botShort = tokens7d > 0 ? FormatCompactTokens(tokens7d) : (msgs7d + "t");
+                string foot = hasPausedDesktopHistory
+                    ? L.T("Click Sign in or open Claude Desktop tray for live 5h/7d %",
+                        "Anmelden klicken oder Claude-Tray öffnen für Live-5h/7d-%")
+                    : L.F("7d local: {0} turns · {1} · Click Sign in for exact 5h/7d %",
+                        "7d lokal: {0} Turns · {1} · Anmelden für exakte 5h/7d-%",
+                        stats.Msgs7d, FormatCompactTokens(stats.Tokens7d));
 
                 return new ProviderQuota
                 {
                     ProviderId = appId,
                     Status = QuotaStatus.Local,
                     SourceTag = L.LocalTag,
-                    Headline = string.Format("5h: {0} Turns · {1}", msgs5h, FormatCompactTokens(tokens5h)),
-                    Footnote = L.F("7d local: {0} turns · {1} tokens", "7d lokal: {0} Turns · {1} Tokens", msgs7d, FormatCompactTokens(tokens7d)),
-                    StripTopText = topShort,
-                    StripBottomText = botShort,
+                    Headline = string.Format("5h: {0} Turns · {1}", stats.Msgs5h, FormatCompactTokens(stats.Tokens5h)),
+                    Footnote = foot,
+                    StripTopText = "--%",
+                    StripBottomText = "--%",
                     SourceDetail = L.T("~/.claude/projects (local)", "~/.claude/projects (lokal)"),
                     LastUpdatedUtc = DateTime.UtcNow
                 };
@@ -1995,6 +2515,22 @@ namespace AgentMute
             string claudeCredSrc;
             diag.HasClaudeCredentials = TryLoadClaudeCredentialsRaw(out dummyRaw, out claudeCredSrc);
             diag.HasClaudeStatuslineBridge = File.Exists(GetClaudeStatuslineBridgePath());
+            DateTime desktopSampleUtc;
+            bool desktopPaused;
+            var desktopSnap = TryReadClaudeDesktopPlanUsage("claude", 180, out desktopSampleUtc, out desktopPaused);
+            diag.HasClaudeDesktopUsage = desktopSnap != null;
+            if (desktopSnap != null)
+            {
+                diag.ClaudeDesktopUsageInfo = "Active (" + FormatAge(desktopSampleUtc) + ")";
+            }
+            else if (desktopPaused && desktopSampleUtc > DateTime.MinValue)
+            {
+                diag.ClaudeDesktopUsageInfo = "Paused (last sample " + FormatAge(desktopSampleUtc) + " — open Claude Desktop tray)";
+            }
+            else
+            {
+                diag.ClaudeDesktopUsageInfo = "Not found";
+            }
             diag.ClaudeCredentialsSource = claudeCredSrc ?? GetClaudeCredentialsPath();
             diag.HasClaudeLogs = Directory.Exists(GetClaudeProjectsDir());
             diag.HasCodexAuth = File.Exists(GetCodexAuthPath());
@@ -2089,7 +2625,7 @@ namespace AgentMute
         // HELPERS
         // ====================================================================
 
-        private class ProcessResult
+        public class ProcessResult
         {
             public int ExitCode;
             public bool TimedOut;
@@ -2537,6 +3073,23 @@ namespace AgentMute
             return "PASS: Native CreateProcessW (CREATE_NO_WINDOW + SW_HIDE + NUL stdin + ActiveProcessLimit=1 JobObject) verified";
         }
 
+        public static async Task<string> RunHiddenProcessStdoutAsync(string exePath, string arguments, int timeoutMs)
+        {
+            if (string.IsNullOrWhiteSpace(exePath)) return "";
+            var res = await RunProcessDetailedAsync(exePath, arguments, timeoutMs, false).ConfigureAwait(false);
+            if (res == null || res.TimedOut || res.ExitCode != 0) return "";
+            return res.StdOut ?? "";
+        }
+
+        public static Task<ProcessResult> RunHiddenProcessAsync(string exePath, string arguments, int timeoutMs)
+        {
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                return Task.FromResult(new ProcessResult { ExitCode = -1, StdErr = "Executable not found" });
+            }
+            return RunProcessDetailedAsync(exePath, arguments, timeoutMs, false);
+        }
+
         public static string FindInPath(string fileName)
         {
             // Check process PATH plus live User & Machine PATH so freshly installed CLIs (e.g. agy) are found immediately
@@ -2919,10 +3472,10 @@ namespace AgentMute
         private static string FormatAge(DateTime utc)
         {
             var span = DateTime.UtcNow - utc;
-            if (span.TotalMinutes < 2) return "gerade eben";
-            if (span.TotalHours < 1) return string.Format("vor {0}m", (int)span.TotalMinutes);
-            if (span.TotalDays < 1) return string.Format("vor {0}h", (int)span.TotalHours);
-            return string.Format("vor {0}d", (int)span.TotalDays);
+            if (span.TotalMinutes < 2) return L.T("just now", "gerade eben");
+            if (span.TotalHours < 1) return L.F("{0}m ago", "vor {0}m", (int)span.TotalMinutes);
+            if (span.TotalDays < 1) return L.F("{0}h ago", "vor {0}h", (int)span.TotalHours);
+            return L.F("{0}d ago", "vor {0}d", (int)span.TotalDays);
         }
 
         private static string FirstLine(string s, int maxLen)

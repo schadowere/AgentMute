@@ -24,27 +24,27 @@ jobs:
           }
           Write-Host "Static hygiene check passed."
 
-      - name: Build AgentMute.exe (.NET 4.8 native csc.exe)
+      - name: Build AIOverseer.exe (.NET 4.8 native csc.exe)
         shell: powershell
         run: .\build.ps1
 
-      - name: Run 19-point automated self-test suite
+      - name: Run 22-point automated self-test suite
         shell: powershell
         run: |
-          $outLog = Join-Path $env:TEMP "agentmute-selftest.log"
-          $errLog = Join-Path $env:TEMP "agentmute-selftest.err"
-          $p = Start-Process -FilePath ".\dist\AgentMute.exe" -ArgumentList "--self-test" -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+          $outLog = Join-Path $env:TEMP "aioverseer-selftest.log"
+          $errLog = Join-Path $env:TEMP "aioverseer-selftest.err"
+          $p = Start-Process -FilePath ".\dist\AIOverseer.exe" -ArgumentList "--self-test" -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
           if (Test-Path $outLog) { Get-Content $outLog }
           if ((Test-Path $errLog) -and (Get-Item $errLog).Length -gt 0) { Get-Content $errLog }
           if ($p.ExitCode -ne 0) {
-            throw "AgentMute --self-test failed with exit code $($p.ExitCode)"
+            throw "AIOverseer --self-test failed with exit code $($p.ExitCode)"
           }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AgentMute-windows-x64
+          name: AIOverseer-windows-x64
           path: |
-            dist/AgentMute.exe
+            dist/AIOverseer.exe
             dist/SHA256SUMS.txt
           retention-days: 14
