@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class HotkeyManager : IDisposable
     {

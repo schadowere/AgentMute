@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public static class TextHelpers
     {
@@ -318,6 +318,8 @@ namespace AgentMute
         public string SourceDetail { get; set; }
         public DateTime LastUpdatedUtc { get; set; }
         public DateTime? NextRetryUtc { get; set; }
+        /// <summary>True only when the provider confirmed that the user is signed out.</summary>
+        public bool NeedsSignIn { get; set; }
 
         public ProviderQuota()
         {
@@ -343,7 +345,8 @@ namespace AgentMute
                 StripBottomText = StripBottomText,
                 SourceDetail = SourceDetail,
                 LastUpdatedUtc = LastUpdatedUtc,
-                NextRetryUtc = NextRetryUtc
+                NextRetryUtc = NextRetryUtc,
+                NeedsSignIn = NeedsSignIn
             };
             if (AllWindows != null)
             {
@@ -426,11 +429,12 @@ namespace AgentMute
         public string AgyCliPath { get; set; }
         public string ClaudeCliPath { get; set; }
         public string CodexCliPath { get; set; }
-        public bool HasClaudeCredentials { get; set; }
+        public bool HasClaudeLogin { get; set; }
+        public string ClaudeLoginInfo { get; set; }
+        public string ClaudeUsageInfo { get; set; }
         public bool HasClaudeStatuslineBridge { get; set; }
         public bool HasClaudeDesktopUsage { get; set; }
         public string ClaudeDesktopUsageInfo { get; set; }
-        public string ClaudeCredentialsSource { get; set; }
         public bool HasClaudeLogs { get; set; }
         public bool HasCodexAuth { get; set; }
         public bool HasCodexSessions { get; set; }

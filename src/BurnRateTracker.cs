@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Web.Script.Serialization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class QuotaHistorySample
     {

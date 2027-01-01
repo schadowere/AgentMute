@@ -3,14 +3,14 @@
 # AIOverseer
 
 **Native Windows 11 taskbar command center for AI coding agents.** *(formerly AgentMute)*  
-1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~669 KB** standalone `.exe` with **zero dependencies**.
+1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~678 KB** standalone `.exe` with **zero dependencies**.
 
-[![Windows 11](https://img.shields.io/badge/Windows-11%20(x64)-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/schadowere/AgentMute/releases/latest)
+[![Windows 11](https://img.shields.io/badge/Windows-11%20(x64)-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/schadowere/AIOverseer/releases/latest)
 [![.NET 4.8 Native](https://img.shields.io/badge/.NET%204.8-Native%20Win32-512BD4?style=flat-square)](#under-the-hood)
-[![Size](https://img.shields.io/badge/Binary-~669%20KB-10D298?style=flat-square)](#build-from-source)
-[![Tests](https://img.shields.io/badge/Self--Tests-22%2F22%20Passing-10D298?style=flat-square)](#under-the-hood)
+[![Size](https://img.shields.io/badge/Binary-~678%20KB-10D298?style=flat-square)](#build-from-source)
+[![Tests](https://img.shields.io/badge/Self--Tests-23%2F23%20Passing-10D298?style=flat-square)](#under-the-hood)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4D8FFF?style=flat-square)](LICENSE)
-[![Download Latest](https://img.shields.io/github/v/release/schadowere/AgentMute?style=flat-square&label=Download&color=10D298)](https://github.com/schadowere/AgentMute/releases/latest)
+[![Download Latest](https://img.shields.io/github/v/release/schadowere/AIOverseer?style=flat-square&label=Download&color=10D298)](https://github.com/schadowere/AIOverseer/releases/latest)
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/schadowere)
 
 <br />
@@ -30,7 +30,7 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 2. Constantly tab-switching across three dashboards just to check remaining 5-hour or 7-day quota.
 3. Re-explaining your workspace, Git diff, and current task every time you switch AIs, move from PC to laptop, or start a **fresh chat** when a long thread hits context rot.
 
-**AIOverseer** docks an ultra-compact Obsidian Hairline control bar permanently beside your Windows 11 system tray — no Electron, no background browser, zero telemetry, and a ~669 KB single binary.
+**AIOverseer** docks an ultra-compact Obsidian Hairline control bar permanently beside your Windows 11 system tray — no Electron, no background browser, zero telemetry, and a ~678 KB single binary.
 
 <br />
 
@@ -68,6 +68,14 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 
 ---
 
+## What's New in v1.2.1
+
+- **Claude stays signed in** — Claude limits now come from your own Claude Code via its built-in `/usage` command. Claude Code keeps and renews its login itself; AIOverseer no longer reads or renews Claude tokens.
+- **Honest status** — Old values show their age and the reason, and **Sign in** only appears when Claude Code is really signed out or the login has no Claude plan. Diagnostics shows how long the login is valid and how the last check went.
+- **New repository name** — The project now lives at `schadowere/AIOverseer`. Old links redirect, and saved settings switch over on the first start.
+
+> **Claude Code only inside WSL?** Sign in once on Windows too with `claude auth login`.
+
 ## What's New in v1.2.0
 
 - **Rebranded to `AIOverseer`** with a new **Watchtower Arc (Pure Platinum)** app & tray icon and seamless automatic migration from legacy `%APPDATA%\AgentMute` configs and autostart entries.
@@ -98,7 +106,7 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 
 ### Option 1: Download Prebuilt Binary (Recommended)
 
-1. Grab **`AIOverseer.exe`** from the [**Latest Release**](https://github.com/schadowere/AgentMute/releases/latest) (single portable executable, no installer needed).
+1. Grab **`AIOverseer.exe`** from the [**Latest Release**](https://github.com/schadowere/AIOverseer/releases/latest) (single portable executable, no installer needed).
 2. Double-click `AIOverseer.exe` — the compact control strip appears immediately in your Windows 11 taskbar.
 3. Right-click the strip (or click the Watchtower Arc tray icon) → **Open Mixer Flyout** or **Settings** to toggle **Autostart**, **Call Auto-Mute**, or **Live cloud quota sync**.
 
@@ -111,13 +119,13 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 AIOverseer compiles with the built-in Windows `.NET Framework 4.8` C# compiler (`csc.exe`) that ships with every Windows 11 PC — no Visual Studio, no .NET SDK, no NuGet, no Node.js required:
 
 ```powershell
-git clone https://github.com/schadowere/AgentMute.git
-cd AgentMute
+git clone https://github.com/schadowere/AIOverseer.git
+cd AIOverseer
 .\build.ps1
 .\dist\AIOverseer.exe --self-test
 ```
 
-This builds `dist\AIOverseer.exe` (~669 KB), writes `dist\SHA256SUMS.txt`, and runs all **22 built-in regression self-tests**.
+This builds `dist\AIOverseer.exe` (~678 KB), writes `dist\SHA256SUMS.txt`, and runs all **23 built-in regression self-tests**.
 
 *(Optional)* To build a bilingual Windows setup wizard via [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
@@ -133,7 +141,7 @@ Live cloud quota fetching is **strictly opt-in** (disabled until you enable it i
 
 | Agent | Data Source | Notes |
 | :--- | :--- | :--- |
-| **Claude** | Official 1-click OAuth (`claude auth login --claudeai` → `~/.claude/.credentials.json` with race-free auto-refresh & 429 guard), Claude Code `statusLine` hook (`--ingest-claude-statusline`), or Claude Desktop `plan-usage-history.json` | Honestly flags paused Desktop polling; never guesses or fabricates `%` |
+| **Claude** | Your own Claude Code via its built-in `/usage` command (checked every ~15 minutes, no tokens used up), the optional `statusLine` hook (`--ingest-claude-statusline`), or Claude Desktop `plan-usage-history.json` | Sign in once with `claude auth login`; Claude Code keeps and renews that login itself. AIOverseer never opens the login file. Old values are shown with their age and the reason; never guesses or fabricates `%` |
 | **Antigravity** | Official local `agy --no-server usage --json` CLI | Executed inside a hidden Win32 Job Object (`CREATE_NO_WINDOW`, `ActiveProcessLimit = 1`) — **zero flashing terminal popups** |
 | **Codex** | Real-time local `~/.codex/sessions/*.jsonl` (zero network) + optional live `wham/usage` sync | Automatically adapts to single-window plans (`prolite`) or dual 5h/7d windows (`plus` / `pro`) |
 | **Custom Apps** | Optional local CLI command (explicitly opt-in) | Works out-of-the-box as a 1-click mute + focus + activity strip without any quota provider |
@@ -147,7 +155,7 @@ Live cloud quota fetching is **strictly opt-in** (disabled until you enable it i
 - **WASAPI Render & Capture Mixer** — Direct `IMMDeviceEnumerator` & `IAudioSessionManager2` COM interop across all active playback and microphone endpoints, with process-tree ancestor matching (catches Electron helper/audio sub-processes).
 - **Popup-Free Subprocess Isolation** — Native `CreateProcessW` (`CREATE_NO_WINDOW | CREATE_SUSPENDED`, inheritable `NUL` stdin) bound to a Win32 Kernel Job Object (`KILL_ON_JOB_CLOSE | ACTIVE_PROCESS`) so background CLI & Git checks can never spawn stray console windows or orphan child processes.
 - **Zero-Server Encrypted Sync** — Capsules use AES-256-CBC + HMAC-SHA256 (PBKDF2 key derivation), passphrases protected locally via Windows DPAPI, strict `.env`/key/credential exclusions, and automatic Git stash protection before applying WIP diffs.
-- **Automated Verification** — Ships with a **22-test** `--self-test` suite run on every push via [GitHub Actions](.github/workflows/ci.yml).
+- **Automated Verification** — Ships with a **23-test** `--self-test` suite run on every push via [GitHub Actions](.github/workflows/ci.yml).
 
 ---
 
@@ -155,8 +163,8 @@ Live cloud quota fetching is **strictly opt-in** (disabled until you enable it i
 
 AIOverseer currently targets **Windows 11 (x64)**. Native ports for macOS and Linux are on the roadmap — leave a 👍 on the tracking issue for your platform:
 
-- **macOS (Menu Bar, macOS 14.2+ CoreAudio Process Taps):** [Vote / Beta-Test in Issue #1](https://github.com/schadowere/AgentMute/issues/1)
-- **Linux (PipeWire / PulseAudio + System Tray & Waybar):** [Vote / Share your DE in Issue #2](https://github.com/schadowere/AgentMute/issues/2)
+- **macOS (Menu Bar, macOS 14.2+ CoreAudio Process Taps):** [Vote / Beta-Test in Issue #1](https://github.com/schadowere/AIOverseer/issues/1)
+- **Linux (PipeWire / PulseAudio + System Tray & Waybar):** [Vote / Share your DE in Issue #2](https://github.com/schadowere/AIOverseer/issues/2)
 
 ---
 

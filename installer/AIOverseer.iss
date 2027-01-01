@@ -1,12 +1,12 @@
-; AIOverseer — Windows 11 Installer Script (Inno Setup 6)
+﻿; AIOverseer — Windows 11 Installer Script (Inno Setup 6)
 ; Compile with: iscc installer\AIOverseer.iss
 ; Optional Authenticode Signing:
 ;   iscc /S"signtool=signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /a $f" installer\AIOverseer.iss
 
 #define MyAppName "AIOverseer"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "schadowere"
-#define MyAppURL "https://github.com/schadowere/AgentMute"
+#define MyAppURL "https://github.com/schadowere/AIOverseer"
 #define MyAppExeName "AIOverseer.exe"
 
 [Setup]

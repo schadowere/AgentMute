@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public static class IconRenderer
     {

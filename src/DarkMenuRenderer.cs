@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class DarkMenuRenderer : ToolStripProfessionalRenderer
     {

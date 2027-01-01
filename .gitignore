@@ -10,6 +10,9 @@ dist/
 tools/
 scratch/
 
+# Private words that publish-public.ps1 must never let through (stays on this PC)
+.private-patterns.txt
+
 # IDE & OS
 .vs/
 .vscode/

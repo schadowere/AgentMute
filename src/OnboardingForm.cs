@@ -7,7 +7,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class OnboardingForm : Form
     {
@@ -114,7 +114,7 @@ namespace AgentMute
         {
             if (diag == null) return false;
             bool agyReady = diag.AgyFound;
-            bool claudeReady = diag.HasClaudeCredentials || diag.HasClaudeStatuslineBridge || diag.HasClaudeDesktopUsage;
+            bool claudeReady = diag.HasClaudeLogin || diag.HasClaudeStatuslineBridge || diag.HasClaudeDesktopUsage;
             bool codexReady = diag.HasCodexAuth || diag.HasCodexSessions;
             return agyReady && claudeReady && codexReady;
         }
@@ -428,15 +428,15 @@ namespace AgentMute
             _lastDiag = d;
             int readyCount = 0;
 
-            bool claudeReady = d.HasClaudeCredentials || d.HasClaudeStatuslineBridge || d.HasClaudeDesktopUsage;
+            bool claudeReady = d.HasClaudeLogin || d.HasClaudeStatuslineBridge || d.HasClaudeDesktopUsage;
             bool hasClaudeCli = !string.IsNullOrWhiteSpace(d.ClaudeCliPath);
             if (claudeReady)
             {
                 readyCount++;
                 string src = d.HasClaudeStatuslineBridge
                     ? L.T("Live % via Claude Statusline bridge active", "Live-% via Claude Statusline-Bridge aktiv")
-                    : (d.HasClaudeCredentials
-                        ? L.F("OAuth active ({0})", "OAuth aktiv ({0})", TextHelpers.TruncateSafe(d.ClaudeCredentialsSource ?? "local", 40, "…"))
+                    : (d.HasClaudeLogin
+                        ? L.T("Claude Code signed in — live 5H/7D via /usage", "Claude Code angemeldet — Live-5H/7D über /usage")
                         : L.F("Claude Desktop usage active ({0})", "Claude Desktop Usage aktiv ({0})", d.ClaudeDesktopUsageInfo ?? "Desktop"));
                 _cardClaude.SetState(true, L.T("Connected ✓", "Verbunden ✓"), src, L.T("Usage (Web)", "Usage (Web)"), false);
             }

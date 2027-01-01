@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class SyncUntrackedFile
     {
@@ -1770,12 +1770,12 @@ namespace AgentMute
             string name = (await QuotaService.RunHiddenProcessStdoutAsync(gitExe, "-C " + qDir + " config user.name", 1500).ConfigureAwait(false)).Trim();
             if (string.IsNullOrEmpty(name))
             {
-                await QuotaService.RunHiddenProcessAsync(gitExe, "-C " + qDir + " config user.name \"AgentMute Sync\"", 1500).ConfigureAwait(false);
+                await QuotaService.RunHiddenProcessAsync(gitExe, "-C " + qDir + " config user.name \"AIOverseer Sync\"", 1500).ConfigureAwait(false);
             }
             string email = (await QuotaService.RunHiddenProcessStdoutAsync(gitExe, "-C " + qDir + " config user.email", 1500).ConfigureAwait(false)).Trim();
             if (string.IsNullOrEmpty(email))
             {
-                await QuotaService.RunHiddenProcessAsync(gitExe, "-C " + qDir + " config user.email \"sync@agentmute.local\"", 1500).ConfigureAwait(false);
+                await QuotaService.RunHiddenProcessAsync(gitExe, "-C " + qDir + " config user.email \"sync@aioverseer.local\"", 1500).ConfigureAwait(false);
             }
         }
 
@@ -1854,8 +1854,8 @@ namespace AgentMute
                 }
 
                 // 2. Remote credential stripping
-                string norm = NormalizeGitRemote("https://user:ghp_secret123456@github.com/Schadowere/AgentMute.git");
-                if (norm != "github.com/schadowere/agentmute")
+                string norm = NormalizeGitRemote("https://user:ghp_secret123456@github.com/Schadowere/AIOverseer.git");
+                if (norm != "github.com/schadowere/aioverseer")
                 {
                     return "FAIL: Remote URL normalization/credential strip failed -> " + norm;
                 }
@@ -1916,7 +1916,7 @@ namespace AgentMute
                 return "PASS: SyncCapsule Git E2E skipped (git.exe not present on runner)";
             }
 
-            string root = Path.Combine(Path.GetTempPath(), "agentmute_gitsync_e2e_" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(Path.GetTempPath(), "aioverseer_gitsync_e2e_" + Guid.NewGuid().ToString("N"));
             try
             {
                 Directory.CreateDirectory(root);

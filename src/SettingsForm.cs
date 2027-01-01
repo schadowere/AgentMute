@@ -8,7 +8,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class ModernToggleSwitch : Control
     {
@@ -1367,8 +1367,8 @@ namespace AgentMute
                 try
                 {
                     var ask = MessageBox.Show(this,
-                        L.T("Add AIOverseer's statusLine hook to ~/.claude/settings.json?\n\nClaude Code (Desktop & CLI) will then push live 5h/7d % automatically on every turn — zero token expiry and zero rate limits.",
-                            "AIOverseer-Statusline in ~/.claude/settings.json eintragen?\n\nClaude Code (Desktop & CLI) sendet dann ab jedem Turn automatisch echte Live-5h/7d-% — ohne Token-Ablauf und ohne Rate-Limits."),
+                        L.T("Add AIOverseer's statusLine hook to ~/.claude/settings.json?\n\nClaude Code in the terminal will then push live 5h/7d % on every turn. Not needed for live values, but faster while you work in the terminal.",
+                            "AIOverseer-Statusline in ~/.claude/settings.json eintragen?\n\nClaude Code im Terminal sendet dann bei jedem Turn die Live-5h/7d-%. Für Live-Werte nicht nötig, aber schneller, während du im Terminal arbeitest."),
                         L.T("Connect Claude Statusline", "Claude Statusline verbinden"),
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question);
@@ -1868,7 +1868,8 @@ namespace AgentMute
             lines.Add("Language:                " + L.CurrentCode + " (setting: " + (_workingConfig.Language ?? "auto") + ")");
             lines.Add("Antigravity CLI (agy):   " + d.AgyCliPath);
             lines.Add("Claude CLI:              " + (string.IsNullOrEmpty(d.ClaudeCliPath) ? L.NotFound : d.ClaudeCliPath));
-            lines.Add("Claude OAuth Creds:      " + (d.HasClaudeCredentials ? "Found" : "Not found") + " (" + (d.ClaudeCredentialsSource ?? QuotaService.GetClaudeCredentialsPath()) + ")");
+            lines.Add("Claude Login:            " + (d.ClaudeLoginInfo ?? "Unknown"));
+            lines.Add("Claude Code /usage:      " + (d.ClaudeUsageInfo ?? "Not checked yet"));
             lines.Add("Claude Desktop Usage:    " + (d.ClaudeDesktopUsageInfo ?? "Not found"));
             lines.Add("Claude Statusline:       " + (d.HasClaudeStatuslineBridge ? "Active" : "Inactive"));
             lines.Add("Claude Local Logs:       " + (d.HasClaudeLogs ? "Found" : "Not found"));

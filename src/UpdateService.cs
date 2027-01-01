@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class UpdateCheckResult
     {
@@ -25,10 +25,12 @@ namespace AgentMute
     /// </summary>
     public class UpdateService
     {
-        public const string CurrentAppVersion = "1.2.0";
-        public const string DefaultRepoSlug = "schadowere/AgentMute";
+        public const string CurrentAppVersion = "1.2.1";
+        public const string DefaultRepoSlug = "schadowere/AIOverseer";
+        /// <summary>Repo name before the rename. Saved configs still contain it, and the update check does not follow redirects.</summary>
+        public const string LegacyRepoSlug = "schadowere/AgentMute";
         public const string DefaultManifestUrl = "";
-        public const string RepoUrl = "https://github.com/schadowere/AgentMute";
+        public const string RepoUrl = "https://github.com/schadowere/AIOverseer";
         public const string SupportUrl = "https://ko-fi.com/schadowere";
 
         private static readonly string[] AllowedUpdateHosts = new string[]
@@ -252,9 +254,9 @@ namespace AgentMute
 
         public static string RunSelfTest()
         {
-            string mockManifest = @"{""version"":""1.1.0"",""download_url"":""https://github.com/schadowere/AgentMute/releases/download/v1.1.0/AgentMute.exe"",""notes"":""Bugfixes""}";
+            string mockManifest = @"{""version"":""1.1.0"",""download_url"":""https://github.com/schadowere/AIOverseer/releases/download/v1.1.0/AIOverseer.exe"",""notes"":""Bugfixes""}";
             var mRes = ParseManifestJson(mockManifest, "1.0.0");
-            if (mRes == null || !mRes.UpdateAvailable || mRes.LatestVersion != "1.1.0" || mRes.ReleaseUrl != "https://github.com/schadowere/AgentMute/releases/download/v1.1.0/AgentMute.exe")
+            if (mRes == null || !mRes.UpdateAvailable || mRes.LatestVersion != "1.1.0" || mRes.ReleaseUrl != "https://github.com/schadowere/AIOverseer/releases/download/v1.1.0/AIOverseer.exe")
             {
                 return "FAIL: Manifest JSON parsing failed";
             }

@@ -22,10 +22,14 @@ What AIOverseer inspects locally on your PC (never sent to us):
 4. Optional Cloud Quota Sync (Opt-In):
    ONLY when you explicitly enable "Live cloud quota sync" in Onboarding or
    Settings:
-   - Reads your existing local CLI token file (e.g. ~/.claude/.credentials.json
-     or ~/.codex/auth.json) and queries the vendor's official endpoint directly
-     from your PC, invokes the official local `agy` CLI, or reads local Claude
-     Desktop plan-usage history.
+   - Claude: runs your own installed Claude Code with its `/usage` and
+     `auth status` commands and reads local Claude Desktop plan-usage history.
+     Claude Code contacts Anthropic with its own login. AIOverseer never opens
+     Claude's login file; it only checks the file's timestamp to notice a new
+     sign-in, and reads the time of the last usage update from ~/.claude.json.
+   - Codex: reads your existing local token file (~/.codex/auth.json) and
+     queries the vendor's official endpoint directly from your PC.
+   - Antigravity: invokes the official local `agy` CLI.
    - Tokens are NEVER written to AIOverseer's own config/cache files and NEVER
      sent to any developer server.
 5. Optional Cross-PC Project Sync (Opt-In, Zero Developer Servers):
@@ -36,7 +40,7 @@ What AIOverseer inspects locally on your PC (never sent to us):
    - Supports optional AES-256-CBC + HMAC-SHA256 encryption with passphrases
      protected locally via Windows DPAPI (%LOCALAPPDATA%\AIOverseer\).
 6. Update Check:
-   Periodically checks GitHub Releases (api.github.com/repos/schadowere/AgentMute/releases/latest)
+   Periodically checks GitHub Releases (api.github.com/repos/schadowere/AIOverseer/releases/latest)
    for newer version tags. No device identifiers or user data are sent.
 7. Local Storage:
    All settings and cached percentages are stored locally under:
@@ -51,7 +55,9 @@ Entwickler. Alle Audio-, Mikrofon-, Fenster-, Git- und Log-Auswertungen finden
 ausschließlich lokal auf deinem PC statt. Die optionale Cloud-Quota-Abfrage
 kommuniziert nur nach ausdrücklicher Aktivierung direkt von deinem PC mit dem
 jeweiligen Anbieter-Endpunkt; Tokens werden niemals an uns gesendet oder in
-AIOverseer-Dateien gespeichert. Der optionale Cross-PC-Sync nutzt ausschließlich
+AIOverseer-Dateien gespeichert. Für Claude startet AIOverseer dein eigenes
+Claude Code (`/usage`, `auth status`) und öffnet dessen Login-Datei nie; geprüft
+wird nur ihr Zeitstempel und in ~/.claude.json der Zeitpunkt der letzten Werte. Der optionale Cross-PC-Sync nutzt ausschließlich
 dein eigenes privates Git-Repo oder deinen eigenen Sync-Ordner (optional mit
 AES-256 + HMAC-SHA256 verschlüsselt; Passwort lokal per Windows DPAPI geschützt).
 Lokale Einstellungen liegen ausschließlich in %APPDATA%\AIOverseer\ und können

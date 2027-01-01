@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class HandoffTurn
     {
@@ -1374,7 +1374,7 @@ namespace AgentMute
 
         public static string RunSelfTest()
         {
-            string tempRoot = Path.Combine(Path.GetTempPath(), "agentmute_handoff_test_" + Guid.NewGuid().ToString("N"));
+            string tempRoot = Path.Combine(Path.GetTempPath(), "aioverseer_handoff_test_" + Guid.NewGuid().ToString("N"));
             try
             {
                 Directory.CreateDirectory(tempRoot);

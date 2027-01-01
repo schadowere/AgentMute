@@ -7,7 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class FlyoutForm : Form
     {
@@ -1306,7 +1306,7 @@ namespace AgentMute
                     }
 
                     float textRight = pillRect.Right - S(8);
-                    if (string.Equals(app.QuotaProvider, "claude", StringComparison.OrdinalIgnoreCase))
+                    if (quota.NeedsSignIn && string.Equals(app.QuotaProvider, "claude", StringComparison.OrdinalIgnoreCase))
                     {
                         if (!_hasClaudeCliCached.HasValue)
                         {
@@ -1364,7 +1364,7 @@ namespace AgentMute
                     rightLimit = linkRect.X - S(6);
                 }
 
-                if (string.Equals(app.QuotaProvider, "claude", StringComparison.OrdinalIgnoreCase))
+                if (quota.NeedsSignIn && string.Equals(app.QuotaProvider, "claude", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!_hasClaudeCliCached.HasValue)
                     {
@@ -1403,7 +1403,8 @@ namespace AgentMute
                     g.DrawString(headline, _fontSmallBold, hb, new RectangleF(area.X, area.Y + S(1), Math.Max(S(24), rightLimit - area.X), S(17)), sf);
                     if (!string.IsNullOrEmpty(quota.Footnote))
                     {
-                        g.DrawString(quota.Footnote, _fontMicro, fb, new RectangleF(area.X, area.Y + S(19), area.Width, S(16)), sf);
+                        float footW = quota.NeedsSignIn ? Math.Max(S(24), rightLimit - area.X) : area.Width;
+                        g.DrawString(quota.Footnote, _fontMicro, fb, new RectangleF(area.X, area.Y + S(19), footW, S(16)), sf);
                     }
                 }
                 return area.Y + blockH;

@@ -6,7 +6,7 @@ using System.Text;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public static class ConfigManager
     {
@@ -309,6 +309,10 @@ namespace AgentMute
             if (!string.IsNullOrWhiteSpace(cfg.UpdateManifestUrl) && !UpdateService.IsSafeTrustedHttpsUrl(cfg.UpdateManifestUrl))
             {
                 cfg.UpdateManifestUrl = "";
+            }
+            if (string.Equals((cfg.UpdateRepoSlug ?? "").Trim().Trim('/'), UpdateService.LegacyRepoSlug, StringComparison.OrdinalIgnoreCase))
+            {
+                cfg.UpdateRepoSlug = UpdateService.DefaultRepoSlug;
             }
             if (string.IsNullOrWhiteSpace(cfg.UpdateManifestUrl) && string.IsNullOrWhiteSpace(cfg.UpdateRepoSlug))
             {

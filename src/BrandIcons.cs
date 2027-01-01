@@ -9,10 +9,10 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 
-namespace AgentMute
+namespace AIOverseer
 {
     /// <summary>
-    /// Trademark-safe runtime app icon & original monogram renderer for AgentMute.
+    /// Trademark-safe runtime app icon & original monogram renderer for AIOverseer.
     /// Ships ZERO third-party logo assets in the binary: dynamically extracts the real Windows
     /// application icon directly from the user's own locally installed desktop or MSIX app
     /// (Claude, Antigravity, Codex, Cursor, VS Code, Windsurf, or any custom app), with automatic

@@ -6,7 +6,7 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     /// <summary>
     /// Shared borderless Windows 11 Obsidian Hairline chrome helpers, razor-sharp vector Close button,

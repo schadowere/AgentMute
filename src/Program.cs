@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace AgentMute
+namespace AIOverseer
 {
     internal static class Program
     {
@@ -216,24 +216,21 @@ namespace AgentMute
                 Console.WriteLine("PASS: Codex session JSONL parser -> 5h: " + codexLocalQ.Primary.RemainingPercent + "% frei, 7d: " + codexLocalQ.Secondary.RemainingPercent + "% frei");
             }
 
-            // 4. Claude OAuth + empty rate_limits fallback + expired bridge rollover + Desktop plan-usage-history + empty-token guard
+            // 4. Claude statusline JSON + empty rate_limits fallback + expired bridge rollover + Desktop plan-usage-history
             string mockClaude = @"{""rate_limits"":{}, ""five_hour"":{""utilization"":37.0,""resets_at"":""2020-01-01T00:00:00Z""},""seven_day"":{""utilization"":26.0,""resets_at"":""2028-01-01T00:00:00Z""}}";
             var claudeQ = QuotaService.ParseClaudeOAuthUsageJson(mockClaude, "Statusline", true);
             string mockDesktopHistory = @"{""version"":2,""samples"":[{""t"":1798214747544,""org"":""org1"",""u"":{""fh"":31,""sd"":68}},{""t"":1798215647567,""org"":""org1"",""u"":{""fh"":33,""sd"":68}},{""t"":1798216000000,""org"":""org1"",""u"":{}}]}";
             DateTime desktopTs;
             var claudeDeskQ = QuotaService.ParseClaudeDesktopPlanUsageJson(mockDesktopHistory, out desktopTs);
-            bool emptyCredRejected = !QuotaService.HasUsableClaudeCredentials(@"{""claudeAiOauth"":{""accessToken"":"""",""refreshToken"":"""",""expiresAt"":0}}");
-            bool validCredAccepted = QuotaService.HasUsableClaudeCredentials(@"{""claudeAiOauth"":{""accessToken"":""tok_abc"",""refreshToken"":"""",""expiresAt"":4102444800000}}");
             if (claudeQ == null || claudeQ.Primary == null || Math.Abs(claudeQ.Primary.UsedPercent - 0.0) > 0.1 || claudeQ.Secondary == null || Math.Abs(claudeQ.Secondary.UsedPercent - 26.0) > 0.1 ||
-                claudeDeskQ == null || claudeDeskQ.Primary == null || Math.Abs(claudeDeskQ.Primary.RemainingPercent - 67.0) > 0.1 || claudeDeskQ.Secondary == null || Math.Abs(claudeDeskQ.Secondary.RemainingPercent - 32.0) > 0.1 || desktopTs.Year < 2025 ||
-                !emptyCredRejected || !validCredAccepted)
+                claudeDeskQ == null || claudeDeskQ.Primary == null || Math.Abs(claudeDeskQ.Primary.RemainingPercent - 67.0) > 0.1 || claudeDeskQ.Secondary == null || Math.Abs(claudeDeskQ.Secondary.RemainingPercent - 32.0) > 0.1 || desktopTs.Year < 2025)
             {
-                Console.WriteLine("FAIL: Claude parser (OAuth rollover / Desktop plan-usage-history / empty-cred guard)");
+                Console.WriteLine("FAIL: Claude parser (statusline rollover / Desktop plan-usage-history)");
                 failures++;
             }
             else
             {
-                Console.WriteLine("PASS: Claude parser -> 5h rolled over to " + claudeQ.Primary.RemainingPercent + "% frei, 7d: " + claudeQ.Secondary.RemainingPercent + "% frei | Desktop history: 5h=" + claudeDeskQ.Primary.RemainingPercent + "%, 7d=" + claudeDeskQ.Secondary.RemainingPercent + "% | Empty-cred guard OK");
+                Console.WriteLine("PASS: Claude parser -> 5h rolled over to " + claudeQ.Primary.RemainingPercent + "% frei, 7d: " + claudeQ.Secondary.RemainingPercent + "% frei | Desktop history: 5h=" + claudeDeskQ.Primary.RemainingPercent + "%, 7d=" + claudeDeskQ.Secondary.RemainingPercent + "%");
             }
 
             // 5. Countdown formatting (no "Reset 60m", Local->UTC normalization)
@@ -311,13 +308,14 @@ namespace AgentMute
             // 8. Config DeepClone + NormalizeApps null safety + Emoji grapheme badge
             var cfg = new AppConfig();
             cfg.QuotaRefreshMinutes = 999999;
+            cfg.UpdateRepoSlug = UpdateService.LegacyRepoSlug;
             cfg.Apps = new List<TrackedAppProfile>
             {
                 null,
                 new TrackedAppProfile { DisplayName = "🎯 Agent", AccentHex = "#FACC15" }
             };
             ConfigManager.NormalizeConfig(cfg);
-            if (cfg.QuotaRefreshMinutes != 1440 || cfg.Apps.Count != 1 || string.IsNullOrEmpty(cfg.Apps[0].Id) || char.IsHighSurrogate(cfg.Apps[0].ShortBadge[0]) && cfg.Apps[0].ShortBadge.Length == 1)
+            if (cfg.QuotaRefreshMinutes != 1440 || cfg.UpdateRepoSlug != UpdateService.DefaultRepoSlug || cfg.Apps.Count != 1 || string.IsNullOrEmpty(cfg.Apps[0].Id) || char.IsHighSurrogate(cfg.Apps[0].ShortBadge[0]) && cfg.Apps[0].ShortBadge.Length == 1)
             {
                 Console.WriteLine("FAIL: ConfigManager normalization / emoji surrogate safety");
                 failures++;
@@ -529,7 +527,7 @@ namespace AgentMute
             try
             {
                 var tmpCfg = new AppConfig { AllowCustomQuotaCommands = true, Apps = ConfigManager.CreateDefaultApps() };
-                string tmpFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "agentmute_sec_test_" + Guid.NewGuid().ToString("N") + ".json");
+                string tmpFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aioverseer_sec_test_" + Guid.NewGuid().ToString("N") + ".json");
                 try
                 {
                     if (!ConfigManager.ExportToFile(tmpCfg, tmpFile)) throw new Exception("ExportToFile failed");
@@ -603,7 +601,20 @@ namespace AgentMute
                 failures++;
             }
 
-            Console.WriteLine(failures == 0 ? "=== ALL 22 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
+            // 23. Claude Code /usage: output parser, sign-in detection, check interval and choice of source
+            try
+            {
+                string cuRes = ClaudeUsageCliTests.Run();
+                Console.WriteLine(cuRes);
+                if (!cuRes.StartsWith("PASS", StringComparison.Ordinal)) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL: Claude Code /usage self-test -> " + ex.Message);
+                failures++;
+            }
+
+            Console.WriteLine(failures == 0 ? "=== ALL 23 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
             return failures == 0 ? 0 : 1;
         }
 
@@ -732,7 +743,7 @@ namespace AgentMute
                 ProviderId = "claude",
                 Status = QuotaStatus.Live,
                 SourceTag = "Live",
-                SourceDetail = "~/.claude/.credentials.json",
+                SourceDetail = "Claude Code /usage",
                 Primary = new QuotaWindow { Label = "5h", UsedPercent = 24, RemainingPercent = 76, ResetsAtUtc = DateTime.UtcNow.AddHours(2).AddMinutes(42) },
                 Secondary = new QuotaWindow { Label = "7d", UsedPercent = 48, RemainingPercent = 52, ResetsAtUtc = DateTime.UtcNow.AddDays(3).AddHours(14) }
             };

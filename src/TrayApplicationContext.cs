@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace AgentMute
+namespace AIOverseer
 {
     public class TrayApplicationContext : ApplicationContext
     {
@@ -513,9 +513,10 @@ namespace AgentMute
                         return;
                     }
 
-                    // Instantly react when Claude Code writes a Statusline update, rotates .credentials.json,
+                    // Instantly react when Claude Code writes a Statusline update, the user signs in again (login file timestamp),
                     // or Claude Desktop updates plan-usage-history.json (including first-time file creation!)
                     bool claudeFilesUpdated = false;
+                    bool claudeRefreshNow = false;
                     try
                     {
                         string bridgePath = QuotaService.GetClaudeStatuslineBridgePath();
@@ -542,11 +543,13 @@ namespace AgentMute
                             {
                                 _lastClaudeBridgeWriteUtc = bw;
                                 claudeFilesUpdated = true;
+                                claudeRefreshNow = true;
                             }
                             if (cw > _lastClaudeCredWriteUtc)
                             {
                                 _lastClaudeCredWriteUtc = cw;
                                 claudeFilesUpdated = true;
+                                claudeRefreshNow = true;
                             }
                             if (dw > _lastClaudeDesktopUsageWriteUtc)
                             {
@@ -569,7 +572,7 @@ namespace AgentMute
                         HandleCallAutoMuteTransition(callSnap);
                         UpdateTrayIcons();
                         PushUiUpdate();
-                        if (claudeFilesUpdated) TriggerQuotaRefresh(true);
+                        if (claudeFilesUpdated) TriggerQuotaRefresh(claudeRefreshNow);
                     });
                 }
                 catch
@@ -1531,7 +1534,7 @@ namespace AgentMute
                     _mainTrayIcon.ShowBalloonTip(
                         3500,
                         L.T("Claude login opened", "Claude-Login geöffnet"),
-                        L.T("Approve login in your browser — live % will restore automatically in 2 seconds.", "Kurz im Browser bestätigen — deine Live-% erscheinen in 2 Sekunden automatisch."),
+                        L.T("Approve the login in your browser. Live % returns automatically a few seconds later.", "Kurz im Browser bestätigen. Deine Live-% kommen danach in ein paar Sekunden von selbst zurück."),
                         ToolTipIcon.Info);
                 }
                 catch { }

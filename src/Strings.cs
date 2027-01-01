@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace AgentMute
+namespace AIOverseer
 {
     /// <summary>
     /// Lightweight zero-dependency EN/DE localization engine.
