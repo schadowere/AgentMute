@@ -28,7 +28,7 @@ jobs:
         shell: powershell
         run: .\build.ps1
 
-      - name: Run 23-point automated self-test suite
+      - name: Run 24-point automated self-test suite
         shell: powershell
         run: |
           $outLog = Join-Path $env:TEMP "aioverseer-selftest.log"

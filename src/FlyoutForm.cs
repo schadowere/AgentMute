@@ -418,6 +418,7 @@ namespace AIOverseer
             int footerH = Si(36);
 
             int bannersH = 0;
+            if (ShowPowerBanner()) bannersH += Si(34);
             if (ShowCallBanner()) bannersH += Si(34);
             if (ShowSyncBanner()) bannersH += Si(34);
             if (ShowRecBanner()) bannersH += Si(34);
@@ -486,6 +487,22 @@ namespace AIOverseer
             if (val < min) return min;
             if (val > max) return max;
             return val;
+        }
+
+        private string _powerBannerText = "";
+
+        /// <summary>Shown while "sleep / shut down when agents are done" is on. Empty hides it.</summary>
+        public void SetPowerBanner(string text)
+        {
+            text = text ?? "";
+            if (_powerBannerText == text) return;
+            _powerBannerText = text;
+            if (Visible) Invalidate();
+        }
+
+        private bool ShowPowerBanner()
+        {
+            return _powerBannerText.Length > 0;
         }
 
         private bool ShowCallBanner()
@@ -778,10 +795,43 @@ namespace AIOverseer
             float y = startY;
 
             // Optional sleek top banners (Call Auto-Mute / Cross-PC Sync / Recommendation)
-            bool hasBanners = ShowCallBanner() || ShowSyncBanner() || ShowRecBanner();
+            bool hasBanners = ShowPowerBanner() || ShowCallBanner() || ShowSyncBanner() || ShowRecBanner();
             if (hasBanners)
             {
                 y += S(10);
+            }
+
+            if (ShowPowerBanner())
+            {
+                var wRect = new RectangleF(padX, y, innerW, S(28));
+                bool wHov = (_hoveredHitId == "power_cancel");
+                Color amber = Color.FromArgb(251, 191, 36);
+                using (var wp = IconRenderer.CreateRoundedRect(wRect, S(7)))
+                using (var wbg = new SolidBrush(BlendOver(BgCard, amber, 0.10f)))
+                using (var wpen = new Pen(BlendOver(BgCard, amber, 0.30f), 1f))
+                {
+                    g.FillPath(wbg, wp);
+                    g.DrawPath(wpen, wp);
+                }
+
+                float bw = g.MeasureString(L.Cancel, _fontMicro).Width + S(14);
+                var bRect = new RectangleF(wRect.Right - bw - S(4), wRect.Y + S(3.5f), bw, wRect.Height - S(7));
+                using (var bp = IconRenderer.CreateRoundedRect(bRect, S(5)))
+                using (var bbg = new SolidBrush(wHov ? amber : BlendOver(BgCard, amber, 0.24f)))
+                using (var bfg = new SolidBrush(wHov ? Color.FromArgb(9, 9, 11) : TextPrimary))
+                using (var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                {
+                    g.FillPath(bbg, bp);
+                    g.DrawString(L.Cancel, _fontMicro, bfg, bRect, sfC);
+                }
+
+                using (var wfg = new SolidBrush(IconRenderer.Lighten(amber, 0.34f)))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+                {
+                    g.DrawString(_powerBannerText, _fontSmallBold, wfg, new RectangleF(wRect.X + S(10), wRect.Y, Math.Max(S(24), bRect.X - wRect.X - S(14)), wRect.Height), sf);
+                }
+                AddHit("power_cancel", "power_cancel", "", bRect, L.T("Keep the PC on", "PC anlassen"), true);
+                y += S(34);
             }
 
             if (ShowCallBanner())
@@ -2099,6 +2149,10 @@ namespace AIOverseer
             else if (hit.Kind == "hdr_handoff")
             {
                 _controller.OpenHandoffDialog(null, null, _pendingIncomingSyncCount > 0 ? 1 : 0, null);
+            }
+            else if (hit.Kind == "power_cancel")
+            {
+                _controller.SetPowerWhenDone(PowerWhenDoneAction.None);
             }
             else if (hit.Kind == "muteall")
             {

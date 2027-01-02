@@ -19,6 +19,9 @@ What AIOverseer inspects locally on your PC (never sent to us):
    and %USERPROFILE%\.gemini\antigravity\brain plus local Git status strictly
    on demand to build Handoff / Cold-Reset prompts. Common API keys and tokens
    are automatically redacted before copying or syncing.
+   While "Sleep / Shut down when agents are done" is on, the ends of these logs
+   are also read every few seconds to see whether a turn is still running. Only
+   that state is kept, in memory.
 4. Optional Cloud Quota Sync (Opt-In):
    ONLY when you explicitly enable "Live cloud quota sync" in Onboarding or
    Settings:
@@ -52,7 +55,9 @@ DEUTSCH (DATENSCHUTZHINWEIS)
 ============================
 AIOverseer erhebt NULL Telemetrie, NULL Analytics und sendet KEINE Daten an den
 Entwickler. Alle Audio-, Mikrofon-, Fenster-, Git- und Log-Auswertungen finden
-ausschließlich lokal auf deinem PC statt. Die optionale Cloud-Quota-Abfrage
+ausschließlich lokal auf deinem PC statt. Ist „Schlafen / Herunterfahren, wenn
+Agenten fertig“ an, liest AIOverseer alle paar Sekunden das Ende der lokalen
+Agenten-Logs und merkt sich nur, ob noch gearbeitet wird. Die optionale Cloud-Quota-Abfrage
 kommuniziert nur nach ausdrücklicher Aktivierung direkt von deinem PC mit dem
 jeweiligen Anbieter-Endpunkt; Tokens werden niemals an uns gesendet oder in
 AIOverseer-Dateien gespeichert. Für Claude startet AIOverseer dein eigenes

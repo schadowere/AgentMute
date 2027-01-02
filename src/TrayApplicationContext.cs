@@ -36,6 +36,8 @@ namespace AIOverseer
         private readonly System.Windows.Forms.Timer _wasapiDebounceTimer;
         private readonly System.Windows.Forms.Timer _syncTimer;
 
+        private readonly PowerWhenDoneController _power;
+
         private readonly EventWaitHandle _wakeEvent;
         private RegisteredWaitHandle _wakeRegistration;
 
@@ -166,6 +168,13 @@ namespace AIOverseer
             _syncTimer.Interval = ComputeSyncTimerIntervalMs(_config.SyncPollMinutes);
             _syncTimer.Tick += delegate { TriggerBackgroundSyncPoll(true); };
             _syncTimer.Start();
+
+            var turnScanner = new AgentTurnScanner();
+            _power = new PowerWhenDoneController(BeginOnUi,
+                delegate { return turnScanner.Scan(DateTime.UtcNow); },
+                _activity.AgentCommandsBusy, IsAppWithoutTurnLogWorking, PowerActions.Run, PowerWhenDoneController.SystemClock);
+            _power.Changed += OnPowerWhenDoneChanged;
+            _power.Failed += delegate(string title, string reason) { _mainTrayIcon.ShowBalloonTip(8000, title, reason, ToolTipIcon.Warning); };
 
             // Single-instance wake signal: second launch opens Flyout immediately!
             if (_wakeEvent != null)
@@ -488,7 +497,7 @@ namespace AIOverseer
             bool stickyGlobal = _config.StickyMuteGlobal;
             bool callEnabled = _config.CallAutoMuteEnabled;
             bool callAnyMic = _config.CallMuteAnyMicApp;
-            bool statusEnabled = _config.AgentStatusEnabled;
+            bool statusEnabled = _config.AgentStatusEnabled || _power.IsArmed;
             int nowTick = Environment.TickCount;
             bool shouldPollActivity = statusEnabled && unchecked(nowTick - _lastActivityPollTick) >= 950;
             if (shouldPollActivity) _lastActivityPollTick = nowTick;
@@ -586,6 +595,36 @@ namespace AIOverseer
                         BeginOnUi(TriggerBackgroundAudioRefresh);
                     }
                 }
+            });
+        }
+
+        // ====================================================================
+        // SLEEP / SHUT DOWN WHEN AGENTS ARE DONE
+        // ====================================================================
+
+        public void SetPowerWhenDone(PowerWhenDoneAction action)
+        {
+            _power.Set(action);
+        }
+
+        private void OnPowerWhenDoneChanged()
+        {
+            if (_exiting) return;
+            _flyout.SetPowerBanner(_power.BannerText());
+            UpdateTrayIcons();
+            PushUiUpdate();
+        }
+
+        /// <summary>Apps whose log AgentTurnScanner cannot read, judged by the activity dot instead.</summary>
+        private bool IsAppWithoutTurnLogWorking()
+        {
+            return _config.Apps.Any(delegate(TrackedAppProfile a)
+            {
+                string provider = (a.QuotaProvider ?? "").Trim().ToLowerInvariant();
+                if (a.Id == "claude" || a.Id == "codex" || a.Id == "antigravity" ||
+                    provider == "claude" || provider == "codex" || provider == "antigravity") return false;
+                AgentActivityInfo act;
+                return _activities.TryGetValue(a.Id, out act) && act != null && act.State == AgentActivityState.Working;
             });
         }
 
@@ -798,6 +837,10 @@ namespace AIOverseer
 
         private string BuildMainTrayTooltip()
         {
+            if (_power.IsArmed)
+            {
+                return "AIOverseer · " + _power.TrayText();
+            }
             var parts = new List<string>();
             foreach (var app in _config.Apps.Take(3))
             {
@@ -1083,6 +1126,10 @@ namespace AIOverseer
                 PushUiUpdate();
             };
             _mainMenu.Items.Add(callMuteItem);
+
+            _mainMenu.Items.Add(new ToolStripSeparator());
+            _power.AddMenuItems(_mainMenu.Items);
+            _mainMenu.Items.Add(new ToolStripSeparator());
 
             var autostartItem = new ToolStripMenuItem(L.T("Start with Windows (Autostart)", "Mit Windows starten (Autostart)"));
             autostartItem.Checked = _config.StartWithWindows;
@@ -1753,6 +1800,7 @@ namespace AIOverseer
             _wasapiDebounceTimer.Dispose();
             _syncTimer.Stop();
             _syncTimer.Dispose();
+            _power.Dispose();
 
             _hotkeys.Dispose();
             _callFocus.Dispose();

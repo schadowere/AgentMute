@@ -26,7 +26,7 @@ jobs:
         shell: powershell
         run: .\build.ps1
 
-      - name: Run 23-point automated self-test suite
+      - name: Run 24-point automated self-test suite
         shell: powershell
         run: |
           $outLog = Join-Path $env:TEMP "aioverseer-release-selftest.log"
@@ -60,10 +60,9 @@ jobs:
           Single portable executable (**__SIZE__ KB**, zero dependencies, built reproducibly on GitHub Actions from source).
 
           ### Highlights in __TAG__
-          - **Claude stays signed in** — Claude limits now come from your own Claude Code via its built-in `/usage` command. Claude Code keeps and renews its login itself; AIOverseer no longer reads or renews Claude tokens.
-          - **Honest status** — Old values show their age and the reason, and **Sign in** only appears when Claude Code is really signed out or the login has no Claude plan.
-          - **New repository name** — The project now lives at `schadowere/AIOverseer`. Update checks in v1.2.0 and older still use the old address, so please download this version by hand once.
-          - **Claude Code only inside WSL?** Sign in once on Windows too with `claude auth login`.
+          - **Sleep or shut down when agents are done** — Right-click the strip or tray icon, pick **Sleep** or **Shut down when agents are done**, and walk away. AIOverseer reads in the local Claude, Codex, and Antigravity logs whether every turn is finished, interrupted, or out of quota, and waits for builds an agent left running.
+          - **Hard to trigger by accident** — One quiet minute, then a 60-second countdown with **Cancel** that never steals the keyboard focus. Works once per click, never forces apps to close, and keeps the PC on when in doubt.
+          - **Coming from v1.2.0 or older?** Those versions still check the old repository address for updates, so please download this version by hand once.
 
           ### Quick Start
           1. Download **`AIOverseer.exe`** below and run it — no installation required.

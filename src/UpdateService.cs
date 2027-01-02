@@ -25,7 +25,7 @@ namespace AIOverseer
     /// </summary>
     public class UpdateService
     {
-        public const string CurrentAppVersion = "1.2.1";
+        public const string CurrentAppVersion = "1.3.0";
         public const string DefaultRepoSlug = "schadowere/AIOverseer";
         /// <summary>Repo name before the rename. Saved configs still contain it, and the update check does not follow redirects.</summary>
         public const string LegacyRepoSlug = "schadowere/AgentMute";

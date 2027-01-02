@@ -33,6 +33,10 @@ namespace AIOverseer
         [STAThread]
         private static int Main(string[] args)
         {
+            // Agent logs can sit in paths over 260 characters. Old .NET refuses those unless told otherwise, before the first file access.
+            AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+            AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+
             EnableDpiAwareness();
             // Enable TLS 1.2 + TLS 1.3 (12288) on Windows 11 while staying compatible with .NET 4.8
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; }
@@ -61,6 +65,10 @@ namespace AIOverseer
                     int tabIdx = 0;
                     if (args.Length >= 3) int.TryParse(args[2], out tabIdx);
                     return RenderHandoffPreview(args[1], tabIdx);
+                }
+                if (string.Equals(args[0], "--agent-turns", StringComparison.OrdinalIgnoreCase))
+                {
+                    return PrintAgentTurns();
                 }
                 if (string.Equals(args[0], "--render-suite", StringComparison.OrdinalIgnoreCase) && args.Length >= 2)
                 {
@@ -614,7 +622,20 @@ namespace AIOverseer
                 failures++;
             }
 
-            Console.WriteLine(failures == 0 ? "=== ALL 23 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
+            // 24. Sleep / shut down when agents are done: log endings and rules, without touching the real power state
+            try
+            {
+                string pwRes = PowerWhenDoneTests.Run();
+                Console.WriteLine(pwRes);
+                if (!pwRes.StartsWith("PASS", StringComparison.Ordinal)) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL: Sleep / shut down when done self-test -> " + ex.Message);
+                failures++;
+            }
+
+            Console.WriteLine(failures == 0 ? "=== ALL 24 REGRESSION SELF-TESTS PASSED ===" : ("=== FAILED: " + failures + " ==="));
             return failures == 0 ? 0 : 1;
         }
 
@@ -719,6 +740,31 @@ namespace AIOverseer
             return 0;
         }
 
+        /// <summary>Diagnosis for "sleep / shut down when agents are done": what it sees right now. Prints no paths and no content.</summary>
+        private static int PrintAgentTurns()
+        {
+            var scanner = new AgentTurnScanner();
+            var activity = new AgentActivityService();
+            activity.AgentCommandsBusy();
+            for (int i = 0; i < 3; i++)
+            {
+                if (i > 0) Thread.Sleep(5000);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var scan = scanner.Scan(DateTime.UtcNow);
+                long scanMs = sw.ElapsedMilliseconds;
+                bool busy = activity.AgentCommandsBusy();
+                Console.WriteLine("scan ok={0}{5} {1} ms | working={2} | commands busy={3} ({4} ms)", scan.Ok, scanMs, scan.WorkingCount, busy, sw.ElapsedMilliseconds - scanMs,
+                    scan.Error.Length > 0 ? " (" + scan.Error + ")" : "");
+                if (i < 2) continue;
+                foreach (var s in scan.Sessions)
+                {
+                    Console.WriteLine("  {0}{1}: {2}, last write {3:0.0} min ago", s.ProviderId, s.IsSubagent ? " subagent" : "", s.State, (DateTime.UtcNow - s.LastWriteUtc).TotalMinutes);
+                }
+            }
+            Console.WriteLine("sleep support: " + PowerActions.DescribeSleepSupport());
+            return 0;
+        }
+
         private static int RenderVisualSuite(string outDir)
         {
             Application.EnableVisualStyles();
@@ -810,6 +856,29 @@ namespace AIOverseer
                 {
                     f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
                     bmp.Save(System.IO.Path.Combine(outDir, "flyout-mixer.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+
+            // Countdown of "sleep / shut down when agents are done" and its line in the flyout
+            using (var f = new FlyoutForm(null))
+            {
+                f.SetPowerBanner("Shutdown · Claude, Codex working");
+                f.UpdateData(cfg, states, quotas, others, false, DateTime.Now, false, activities, burns, null, null, null, null, 0);
+                var unused = f.Handle;
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                    bmp.Save(System.IO.Path.Combine(outDir, "flyout-power.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            using (var c = new PowerCountdownForm(PowerWhenDoneAction.Shutdown, "Claude: done · Codex: limit reached"))
+            {
+                var unused = c.Handle;
+                c.SetSecondsLeft(42);
+                using (var bmp = new Bitmap(c.Width, c.Height))
+                {
+                    c.DrawToBitmap(bmp, new Rectangle(0, 0, c.Width, c.Height));
+                    bmp.Save(System.IO.Path.Combine(outDir, "power-countdown.png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
 

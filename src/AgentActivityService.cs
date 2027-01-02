@@ -1738,6 +1738,106 @@ namespace AIOverseer
             return snap;
         }
 
+        // ---- Commands started by the agents (builds, trainings, ...) that still use the CPU ----
+
+        private const double CommandBusyPercent = 10.0; // of one core. Idle helpers such as MCP servers stay below 1 %
+        private const double CommandBusyWindowSeconds = 60.0;
+
+        private class CommandCpuSlice
+        {
+            public long EndTicks;
+            public double WallSeconds;
+            public double CpuSeconds;
+        }
+
+        private readonly List<CommandCpuSlice> _commandCpu = new List<CommandCpuSlice>();
+        private Dictionary<int, PidCpuSample> _commandSamples = new Dictionary<int, PidCpuSample>();
+        private long _commandSampleSwTicks;
+        private long _commandSampleFileTime;
+
+        /// <summary>Average over the last minute. Not thread-safe: call it from one task at a time.</summary>
+        public bool AgentCommandsBusy()
+        {
+            long nowSw = Stopwatch.GetTimestamp();
+            long nowFileTime = DateTime.UtcNow.ToFileTimeUtc();
+            double wall = _commandSampleSwTicks == 0 ? 0 : (double)(nowSw - _commandSampleSwTicks) / Stopwatch.Frequency;
+            if (wall > CommandBusyWindowSeconds)
+            {
+                // Not asked for a while: old samples say nothing about the last minute
+                _commandCpu.Clear();
+                _commandSamples.Clear();
+                wall = 0;
+            }
+
+            var snap = CaptureProcessSnapshot();
+            var next = new Dictionary<int, PidCpuSample>();
+            long usedTicks = 0;
+            foreach (var kv in snap.NameByPid)
+            {
+                if (kv.Key == _currentPid || !IsAgentCommand(kv.Key, snap)) continue;
+                long creation, kernel, user;
+                if (!QueryProcessTimesRaw(kv.Key, out creation, out kernel, out user)) continue;
+                long total = kernel + user;
+                next[kv.Key] = new PidCpuSample { CreationTicks = creation, TotalCpuTicks = total };
+
+                PidCpuSample before;
+                if (_commandSamples.TryGetValue(kv.Key, out before) && before.CreationTicks == creation)
+                {
+                    usedTicks += Math.Max(0, total - before.TotalCpuTicks);
+                }
+                else if (wall > 0 && creation >= _commandSampleFileTime)
+                {
+                    usedTicks += total; // started since the last look
+                }
+            }
+            _commandSamples = next;
+            _commandSampleSwTicks = nowSw;
+            _commandSampleFileTime = nowFileTime;
+
+            if (wall > 0)
+            {
+                _commandCpu.Add(new CommandCpuSlice { EndTicks = nowSw, WallSeconds = wall, CpuSeconds = usedTicks / 10000000.0 });
+            }
+            _commandCpu.RemoveAll(delegate(CommandCpuSlice s)
+            {
+                return (double)(nowSw - s.EndTicks) / Stopwatch.Frequency >= CommandBusyWindowSeconds;
+            });
+
+            double wallSum = 0, cpuSum = 0;
+            foreach (var s in _commandCpu)
+            {
+                wallSum += s.WallSeconds;
+                cpuSum += s.CpuSeconds;
+            }
+            return wallSum > 0 && cpuSum / wallSum * 100.0 >= CommandBusyPercent;
+        }
+
+        private static bool IsAgentProcessName(string name)
+        {
+            return string.Equals(name, "claude", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "codex", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "antigravity", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsAgentCommand(int pid, ProcessSnapshot snap)
+        {
+            string name;
+            if (!snap.NameByPid.TryGetValue(pid, out name) || IsAgentProcessName(name)) return false;
+            // Antigravity's own engine, busy with indexing at times
+            if (name.StartsWith("language_server", StringComparison.OrdinalIgnoreCase)) return false;
+
+            int current = pid;
+            for (int depth = 0; depth < 16; depth++)
+            {
+                int parent;
+                if (!snap.ParentByPid.TryGetValue(current, out parent) || parent <= 4 || parent == current) return false;
+                if (!snap.NameByPid.TryGetValue(parent, out name)) return false;
+                if (IsAgentProcessName(name)) return true;
+                current = parent;
+            }
+            return false;
+        }
+
         private static bool QueryProcessTimesRaw(int pid, out long creationTicks, out long kernelTicks, out long userTicks)
         {
             creationTicks = 0;

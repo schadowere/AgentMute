@@ -4,7 +4,7 @@
 ;   iscc /S"signtool=signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /a $f" installer\AIOverseer.iss
 
 #define MyAppName "AIOverseer"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "schadowere"
 #define MyAppURL "https://github.com/schadowere/AIOverseer"
 #define MyAppExeName "AIOverseer.exe"

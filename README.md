@@ -3,12 +3,12 @@
 # AIOverseer
 
 **Native Windows 11 taskbar command center for AI coding agents.** *(formerly AgentMute)*  
-1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~678 KB** standalone `.exe` with **zero dependencies**.
+1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~717 KB** standalone `.exe` with **zero dependencies**.
 
 [![Windows 11](https://img.shields.io/badge/Windows-11%20(x64)-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/schadowere/AIOverseer/releases/latest)
 [![.NET 4.8 Native](https://img.shields.io/badge/.NET%204.8-Native%20Win32-512BD4?style=flat-square)](#under-the-hood)
-[![Size](https://img.shields.io/badge/Binary-~678%20KB-10D298?style=flat-square)](#build-from-source)
-[![Tests](https://img.shields.io/badge/Self--Tests-23%2F23%20Passing-10D298?style=flat-square)](#under-the-hood)
+[![Size](https://img.shields.io/badge/Binary-~717%20KB-10D298?style=flat-square)](#build-from-source)
+[![Tests](https://img.shields.io/badge/Self--Tests-24%2F24%20Passing-10D298?style=flat-square)](#under-the-hood)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4D8FFF?style=flat-square)](LICENSE)
 [![Download Latest](https://img.shields.io/github/v/release/schadowere/AIOverseer?style=flat-square&label=Download&color=10D298)](https://github.com/schadowere/AIOverseer/releases/latest)
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/schadowere)
@@ -30,7 +30,7 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 2. Constantly tab-switching across three dashboards just to check remaining 5-hour or 7-day quota.
 3. Re-explaining your workspace, Git diff, and current task every time you switch AIs, move from PC to laptop, or start a **fresh chat** when a long thread hits context rot.
 
-**AIOverseer** docks an ultra-compact Obsidian Hairline control bar permanently beside your Windows 11 system tray — no Electron, no background browser, zero telemetry, and a ~678 KB single binary.
+**AIOverseer** docks an ultra-compact Obsidian Hairline control bar permanently beside your Windows 11 system tray — no Electron, no background browser, zero telemetry, and a ~717 KB single binary.
 
 <br />
 
@@ -68,6 +68,11 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 
 ---
 
+## What's New in v1.3.0
+
+- **Sleep or shut down when agents are done** — Right-click the strip or tray icon, pick **Sleep** or **Shut down when agents are done**, and walk away. AIOverseer reads in the local Claude, Codex, and Antigravity logs whether every turn is finished, interrupted, or out of quota, and waits for builds an agent left running.
+- **Hard to trigger by accident** — One quiet minute, then a 60-second countdown with **Cancel** that never steals the keyboard focus. Works once per click, never forces apps to close, and keeps the PC on when in doubt.
+
 ## What's New in v1.2.1
 
 - **Claude stays signed in** — Claude limits now come from your own Claude Code via its built-in `/usage` command. Claude Code keeps and renews its login itself; AIOverseer no longer reads or renews Claude tokens.
@@ -97,6 +102,7 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 - **Theme-Adaptive Real App Icons** — Extracts crisp native icons at runtime from the MSIX packages or `.exe` files already installed on your PC (e.g., white Codex rosette on dark taskbars, dark rosette on light taskbars) with clean monogram fallbacks. Zero third-party artwork bundled in the repo.
 - **Call Auto-Mute** — Monitors Windows WASAPI microphone capture sessions (Discord, Teams, Zoom, OBS, Slack, Webex, WhatsApp, and browser Meet/Zoom tabs). Silences AI agents automatically when you join a call and restores sound when you hang up.
 - **Live Agent Activity Dot** — Subtle pulsing working / done indicator beside each icon, plus an optional synthesized completion chime.
+- **Sleep or Shut Down When Agents Are Done** — Right-click the strip or tray icon and pick one before you leave. AIOverseer reads in the local Claude, Codex, and Antigravity session logs whether a turn is finished, interrupted, or out of quota, and also waits for builds an agent left running. Then a 60-second countdown lets you cancel. Works once per click, never forces apps to close, and keeps the PC on when in doubt.
 - **Burn-Rate Forecast & Smart Recommender** — Tracks quota velocity (`%/h`), predicts if you'll hit the limit before reset, renders a trend sparkline, and recommends switching when another agent has significantly more quota left.
 - **Custom Presets & Bilingual UI** — Built-in presets for **Cursor**, **Windsurf**, **ChatGPT**, **VS Code**, **Windows Terminal**, and **Perplexity**. Auto-detects **English / German**, supports **Windows Autostart**, JSON config export/import, and GitHub release update checks.
 
@@ -125,7 +131,7 @@ cd AIOverseer
 .\dist\AIOverseer.exe --self-test
 ```
 
-This builds `dist\AIOverseer.exe` (~678 KB), writes `dist\SHA256SUMS.txt`, and runs all **23 built-in regression self-tests**.
+This builds `dist\AIOverseer.exe` (~717 KB), writes `dist\SHA256SUMS.txt`, and runs all **24 built-in regression self-tests**.
 
 *(Optional)* To build a bilingual Windows setup wizard via [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
@@ -155,7 +161,7 @@ Live cloud quota fetching is **strictly opt-in** (disabled until you enable it i
 - **WASAPI Render & Capture Mixer** — Direct `IMMDeviceEnumerator` & `IAudioSessionManager2` COM interop across all active playback and microphone endpoints, with process-tree ancestor matching (catches Electron helper/audio sub-processes).
 - **Popup-Free Subprocess Isolation** — Native `CreateProcessW` (`CREATE_NO_WINDOW | CREATE_SUSPENDED`, inheritable `NUL` stdin) bound to a Win32 Kernel Job Object (`KILL_ON_JOB_CLOSE | ACTIVE_PROCESS`) so background CLI & Git checks can never spawn stray console windows or orphan child processes.
 - **Zero-Server Encrypted Sync** — Capsules use AES-256-CBC + HMAC-SHA256 (PBKDF2 key derivation), passphrases protected locally via Windows DPAPI, strict `.env`/key/credential exclusions, and automatic Git stash protection before applying WIP diffs.
-- **Automated Verification** — Ships with a **23-test** `--self-test` suite run on every push via [GitHub Actions](.github/workflows/ci.yml).
+- **Automated Verification** — Ships with a **24-test** `--self-test` suite run on every push via [GitHub Actions](.github/workflows/ci.yml).
 
 ---
 
