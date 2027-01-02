@@ -3,7 +3,7 @@
 # AIOverseer
 
 **Native Windows 11 taskbar command center for AI coding agents.** *(formerly AgentMute)*  
-1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~717 KB** standalone `.exe` with **zero dependencies**.
+1-click per-app mute, compact 4-block 5h/7d quota meters, **1-click AI Handoff & Fresh Chat (Cold Reset)**, encrypted **Cross-PC Project Sync**, **auto sleep / shutdown when your agents are done**, Call Auto-Mute, agent activity dots & burn-rate forecasting — packed into a **~717 KB** standalone `.exe` with **zero dependencies**.
 
 [![Windows 11](https://img.shields.io/badge/Windows-11%20(x64)-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/schadowere/AIOverseer/releases/latest)
 [![.NET 4.8 Native](https://img.shields.io/badge/.NET%204.8-Native%20Win32-512BD4?style=flat-square)](#under-the-hood)
@@ -72,6 +72,10 @@ If you run **Claude**, **Antigravity**, and **Codex** side by side every day, th
 
 - **Sleep or shut down when agents are done** — Right-click the strip or tray icon, pick **Sleep** or **Shut down when agents are done**, and walk away. AIOverseer reads in the local Claude, Codex, and Antigravity logs whether every turn is finished, interrupted, or out of quota, and waits for builds an agent left running.
 - **Hard to trigger by accident** — One quiet minute, then a 60-second countdown with **Cancel** that never steals the keyboard focus. Works once per click, never forces apps to close, and keeps the PC on when in doubt.
+
+<p align="center">
+  <img src="docs/screenshots/power-countdown.png" alt="AIOverseer countdown before the PC shuts down, with Cancel and Shut down now" width="400" />
+</p>
 
 ## What's New in v1.2.1
 
